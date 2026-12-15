@@ -1,0 +1,120 @@
+name: Build Debug APK
+
+on:
+  push:
+    branches: [main, master]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: 1) 定位工程（根目录 zip 或源码都支持）
+        id: locate
+        run: |
+          set -e
+          if [ -f settings.gradle ] && [ -d app ]; then
+            echo "dir=." >> "$GITHUB_OUTPUT"
+            echo "工程源码在仓库根目录"
+            exit 0
+          fi
+          ZIP=$(ls -1 *.zip 2>/dev/null | head -n 1 || true)
+          if [ -z "$ZIP" ]; then
+            echo "::error::仓库里既没有 settings.gradle，也没有 zip 文件"
+            exit 1
+          fi
+          echo "找到压缩包：$ZIP"
+          rm -rf proj && mkdir -p proj
+          unzip -q -o "$ZIP" -d proj
+          if [ ! -f proj/settings.gradle ]; then
+            SUB=$(find proj -maxdepth 3 -name settings.gradle | head -n 1 || true)
+            if [ -n "$SUB" ]; then
+              TMP=$(dirname "$SUB")
+              rm -rf proj_tmp && mv "$TMP" proj_tmp && rm -rf proj && mv proj_tmp proj
+            fi
+          fi
+          test -f proj/settings.gradle
+          echo "dir=proj" >> "$GITHUB_OUTPUT"
+          echo "解压完成 → proj/"
+
+      - name: 2) 固定签名密钥（以后每次更新都能直接覆盖安装）
+        run: |
+          set -e
+          if [ ! -f jpm.keystore ]; then
+            keytool -genkeypair -keystore jpm.keystore \
+              -storepass jpmPass123 -keypass jpmPass123 \
+              -alias jpm -keyalg RSA -keysize 2048 -validity 10000 \
+              -dname "CN=JPMaster, OU=Personal, O=Local, L=Beijing, S=Beijing, C=CN"
+            echo "NEW_KEY=1" >> "$GITHUB_ENV"
+            echo "已生成新的签名密钥 jpm.keystore"
+          else
+            echo "复用仓库里已有的 jpm.keystore"
+          fi
+          ls -l jpm.keystore
+
+      - name: 3) 把新建的密钥存回仓库（只做一次，之后自动复用）
+        if: env.NEW_KEY == '1'
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -f jpm.keystore
+          git commit -m "chore: 保存固定签名 jpm.keystore（后续构建复用，升级无需卸载）" || true
+          git push origin "HEAD:refs/heads/${GITHUB_REF_NAME}" || true
+
+      - name: 4) JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: 5) Gradle 8.5
+        uses: gradle/actions/setup-gradle@v3
+        with:
+          gradle-version: '8.5'
+
+      - name: 6) 确认 Android SDK 34（runner 自带，缺了自动补装）
+        run: |
+          SDK="${ANDROID_HOME:-$ANDROID_SDK_ROOT}"
+          echo "SDK=$SDK"
+          ls "$SDK/platforms" || true
+          if [ ! -d "$SDK/platforms/android-34" ]; then
+            yes | "$SDK/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null 2>&1 || true
+            "$SDK/cmdline-tools/latest/bin/sdkmanager" "platforms;android-34" "build-tools;34.0.0" || true
+          fi
+
+      - name: 7) 编译 debug APK
+        working-directory: ${{ steps.locate.outputs.dir }}
+        run: gradle --no-daemon assembleDebug
+
+      - name: 8) 收集 APK
+        run: |
+          set -e
+          APK=$(find "${{ steps.locate.outputs.dir }}" -path '*outputs/apk/debug/*.apk' | head -n 1)
+          echo "APK=$APK"
+          mkdir -p out
+          cp "$APK" out/jpmaster-debug.apk
+          ls -lh out
+
+      - name: 9) 上传 Artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: jpmaster-apk
+          path: out/jpmaster-debug.apk
+          if-no-files-found: error
+
+      - name: 10) 同步发布到 Release（手机可直接下载）
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: apk-latest
+          name: 日本語マスター APK（最新构建）
+          body: |
+            自动云构建的 debug APK（Gradle 8.5 + android-34）。
+            签名固定为仓库里的 jpm.keystore，所以以后升级可以直接覆盖安装，不用先卸载。
+            下载 `jpmaster-debug.apk` → 手机上点开安装（允许「安装未知来源应用」）。
+          files: out/jpmaster-debug.apk

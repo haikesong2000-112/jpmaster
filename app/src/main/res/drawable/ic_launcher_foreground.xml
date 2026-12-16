@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+
+    <!-- 白色「日」外框（外圈 + 内圈，evenOdd 挖空） -->
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:fillType="evenOdd"
+        android:pathData="M32.4,34.6 H65.8 A5.4,5.4 0 0 1 71.2,40 V73.4 A5.4,5.4 0 0 1 65.8,78.8 H32.4 A5.4,5.4 0 0 1 27,73.4 V40 A5.4,5.4 0 0 1 32.4,34.6 Z M35.9,40.9 H62.3 A2.5,2.5 0 0 1 64.9,43.4 V70 A2.5,2.5 0 0 1 62.3,72.5 H35.9 A2.5,2.5 0 0 1 33.4,70 V43.4 A2.5,2.5 0 0 1 35.9,40.9 Z" />
+
+    <!-- 「日」中横 -->
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M36.4,53.7 H61.9 A3,3 0 0 1 64.9,56.7 A3,3 0 0 1 61.9,59.7 H36.4 A3,3 0 0 1 33.4,56.7 A3,3 0 0 1 36.4,53.7 Z" />
+
+    <!-- 右上朱红圆点 -->
+    <path
+        android:fillColor="#FFE43038"
+        android:pathData="M80.1,19.2 A9.1,9.1 0 1 0 80.1,37.4 A9.1,9.1 0 1 0 80.1,19.2 Z" />
+</vector>

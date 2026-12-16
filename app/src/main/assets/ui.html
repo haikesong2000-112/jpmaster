@@ -1,0 +1,434 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#0f1115">
+<title>日本語マスター · 专业日语学习</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<header id="topbar">
+  <button id="btnBack" class="icon-btn hidden" aria-label="返回">←</button>
+  <div class="brand">
+    <span class="logo">あ</span>
+    <div class="brand-txt">
+      <b>日本語マスター</b>
+      <small id="subTitle">N5 → N1 专业日语学习系统</small>
+    </div>
+  </div>
+  <button id="btnSettings" class="icon-btn" aria-label="设置">⚙</button>
+</header>
+
+<main id="views">
+
+  <!-- ================= 首页 ================= -->
+  <section id="view-home" class="view active">
+    <div class="card cover" id="cover">
+      <div class="cv-deco cv-kanji">日</div>
+      <div class="cv-deco cv-sun"></div>
+      <div class="cover-body">
+        <div class="cover-l">
+          <div class="cv-kicker" id="greet">こんにちは</div>
+          <div class="cv-title">日本語マスター</div>
+          <div class="cv-sub">N5 → N1 · 单词 · 五十音 · 网课 · AI</div>
+          <div class="cv-row">
+            <span class="cv-badge">🔥 连续 <b id="streakDays">0</b> 天</span>
+            <span class="cv-badge" id="todayLine">今日新学 0 · 复习 0</span>
+          </div>
+        </div>
+        <div class="ring" id="goalRing"><div class="ring-in"><span id="goalPct">0%</span><small>今日目标</small></div></div>
+      </div>
+    </div>
+
+    <div class="card jlpt" id="jlptCard">
+      <div class="jlpt-top">
+        <div class="jlpt-left">
+          <div class="jlpt-label">🎯 JLPT 考试倒计时</div>
+          <div class="jlpt-days"><b id="jlptDays">--</b><span>天</span></div>
+          <div class="jlpt-date" id="jlptDate">正在计算…</div>
+        </div>
+        <div class="jlpt-right">
+          <div class="jlpt-lv" id="jlptLv">目标 N5</div>
+          <div class="jlpt-bar"><i id="jlptBar"></i></div>
+          <div class="jlpt-pct" id="jlptPct">—</div>
+        </div>
+      </div>
+      <div class="chips" id="jlptChips"></div>
+      <div class="hint" id="jlptHint">官方考试：每年 7 月与 12 月的第一个周日。</div>
+    </div>
+
+    <div class="stat-grid">
+      <div class="stat"><b id="stTotal">0</b><small>词库总量</small></div>
+      <div class="stat"><b id="stLearned">0</b><small>已学</small></div>
+      <div class="stat"><b id="stDue">0</b><small>待复习</small></div>
+      <div class="stat"><b id="stMaster">0</b><small>已掌握</small></div>
+    </div>
+
+    <div class="section-title">当前等级</div>
+    <div class="chips" id="homeLevelChips"></div>
+
+    <div class="section-title">快速开始</div>
+    <div class="quick-grid">
+      <button class="quick" data-act="go-vocab-new"><span>📖</span>学新词</button>
+      <button class="quick" data-act="go-vocab-review"><span>🔁</span>复习到期</button>
+      <button class="quick" data-act="go-quiz"><span>🎯</span>词义测验</button>
+      <button class="quick" data-act="go-kana"><span>✍️</span>五十音图</button>
+      <button class="quick" data-act="go-grammar"><span>📐</span>语法学习</button>
+      <button class="quick" data-act="go-lib"><span>🌐</span>词库联网</button>
+      <button class="quick" data-act="go-ai"><span>🤖</span>AI 老师</button>
+    </div>
+
+    <div class="section-title">学习建议</div>
+    <div class="card tips">
+      <div class="tip" id="tipDue">正在统计…</div>
+      <div class="tip" id="tipLevel">正在统计…</div>
+    </div>
+    <div class="hint">数据保存在本机，卸载会清空；建议定期在「设置」中导出备份。</div>
+  </section>
+
+  <!-- ================= 单词 ================= -->
+  <section id="view-vocab" class="view">
+    <div class="seg" id="vocabSeg">
+      <button data-mode="new" class="on">学新词</button>
+      <button data-mode="review">复习</button>
+      <button data-mode="quiz">测验</button>
+      <button data-mode="typing">拼写</button>
+    </div>
+    <div class="chips" id="vocabLevelChips"></div>
+
+    <div class="card plan" id="vocabPlan"></div>
+
+    <div class="card wordlist-card">
+      <div class="row-between">
+        <b>📖 词库浏览</b>
+        <input class="mini-input" id="wordSearch" placeholder="搜索汉字/假名/中文">
+      </div>
+      <div class="wl-tools">
+        <select id="wordSort" class="mini-select">
+          <option value="def">默认排序</option>
+          <option value="kana">假名顺序 あ→ん</option>
+          <option value="kanaD">假名顺序 ん→あ</option>
+          <option value="lvA">等级 N5→N1</option>
+          <option value="lvD">等级 N1→N5</option>
+          <option value="state">未学优先</option>
+          <option value="due">最近要复习</option>
+          <option value="freq">真题高频优先</option>
+          <option value="fav">单词本优先</option>
+        </select>
+        <button class="wl-chip" id="wordFavOnly">❤ 单词本 <b id="wordFavN">0</b></button>
+      </div>
+      <div class="wl-count" id="wordCount"></div>
+      <div id="wordList" class="word-list"></div>
+    </div>
+  </section>
+
+  <!-- ================= 五十音 ================= -->
+  <section id="view-kana" class="view">
+    <div class="seg" id="kanaScriptSeg">
+      <button data-script="hira" class="on">平假名</button>
+      <button data-script="kata">片假名</button>
+    </div>
+    <div class="seg" id="kanaCatSeg">
+      <button data-cat="base" class="on">清音</button>
+      <button data-cat="daku">浊音/半浊音</button>
+      <button data-cat="youon">拗音</button>
+    </div>
+    <div id="kanaGrid" class="kana-grid"></div>
+
+    <div class="section-title">五十音测验</div>
+    <div class="card">
+      <div class="kana-quiz" id="kanaQuiz">
+        <div class="kq-question" id="kqQ">点击开始</div>
+        <div class="chips" id="kqOpts"></div>
+        <div class="kq-stat" id="kqStat"></div>
+      </div>
+      <div class="row-gap">
+        <button class="btn" id="kqStart">开始测验</button>
+        <button class="btn ghost" id="kqSpeak">🔊 播放</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= 词库 ================= -->
+  <section id="view-lib" class="view">
+    <div class="section-title">当前词库</div>
+    <div class="card" id="libStats"></div>
+
+    <div class="section-title">联网词库（中文释义 · 约 10,600 词）</div>
+    <div id="libSources" class="lib-list"></div>
+    <div class="hint">数据源：<b>5mdld/anki-jlpt-decks「eggrolls JLPT 一万词」</b>（N1–N5，据 2010–2025 真题整理，含简体中文释义 / 例句 / 声调 / 真题频次）。下载约 6.6MB，走原生网络桥，不受浏览器跨域限制。</div>
+
+    <div class="card">
+      <div class="row-between"><b>🔗 自定义链接导入</b><span class="pill">JSON / CSV / 文本</span></div>
+      <input id="libUrl" class="input" placeholder="https://…/vocab.json">
+      <div class="row-gap search-row" style="margin-top:8px">
+        <select id="libUrlLv" class="input">
+          <option>N5</option><option>N4</option><option>N3</option><option>N2</option><option>N1</option><option>自定义</option>
+        </select>
+        <button class="btn" id="libUrlGo">下载并导入</button>
+      </div>
+      <div class="hint">支持 JSON 数组 / 对象嵌套、CSV（word,kana,meaning）以及每行「表記|かな|中文释义|词性」的文本。下载走原生网络桥，不受浏览器跨域限制。</div>
+    </div>
+
+    <div class="card">
+      <div class="row-between"><b>🤖 AI 生成词库</b><span class="pill">词数自选 1~200</span></div>
+      <div class="row-gap search-row" style="margin-top:8px">
+        <select id="libGenLv" class="input">
+          <option>N5</option><option>N4</option><option>N3</option><option>N2</option><option>N1</option>
+        </select>
+        <input id="libGenN" class="input" type="number" min="1" max="200" step="1" value="20" inputmode="numeric" placeholder="词数（1~200）" style="text-align:center">
+      </div>
+      <div class="row-gap"><button class="btn" id="libGenGo">🤖 让 AI 生成并入库</button></div>
+      <div class="hint">词数可自己填（1~200，一次太多容易截断，建议 20~50）。AI 会先读你已有的词库避免重复，再按「表記|かな|中文释义|词性」输出并入对应等级。</div>
+    </div>
+
+    <div class="card">
+      <div class="row-between"><b>📋 粘贴导入</b><span class="pill">竖线 / CSV / JSON</span></div>
+      <textarea id="libPaste" class="input area" rows="4" placeholder="每行一个词：表記|かな|中文释义|词性&#10;例：無茶苦茶|むちゃくちゃ|乱七八糟|形2"></textarea>
+      <div class="row-gap search-row" style="margin-top:8px">
+        <select id="libPasteLv" class="input">
+          <option>N5</option><option>N4</option><option>N3</option><option>N2</option><option>N1</option><option>自定义</option>
+        </select>
+        <button class="btn" id="libPasteGo">导入词库</button>
+      </div>
+    </div>
+
+    <div class="section-title">AI 自检勘误报告</div>
+    <div class="card md" id="libProof"></div>
+
+    <div class="section-title">已安装的联网 / AI 词库</div>
+    <div class="card" id="libInstalled"></div>
+  </section>
+
+  <!-- ================= AI ================= -->
+  <section id="view-ai" class="view">
+    <div class="card ai-head">
+      <div class="row-between">
+        <b>🤖 AI 日语老师</b>
+        <button class="btn tiny" id="aiCfgToggle">模型配置 ▾</button>
+      </div>
+      <div class="ai-badges" id="aiBadges"></div>
+    </div>
+
+    <div class="card hidden" id="aiCfg">
+      <label class="lbl">服务商预设</label>
+      <select id="aiProvider" class="input"></select>
+
+      <label class="lbl">API Base URL</label>
+      <input id="aiBase" class="input" placeholder="https://api.openai.com/v1">
+
+      <label class="lbl">API Key</label>
+      <input id="aiKey" class="input" type="password" placeholder="sk-..." autocomplete="off">
+
+      <label class="lbl">模型（点右侧按钮经官方接口拉取最新列表）</label>
+      <div class="row-gap search-row">
+        <select id="aiModel" class="input"></select>
+        <button class="btn" id="aiFetchModels">获取最新</button>
+      </div>
+      <input id="aiModelCustom" class="input" placeholder="或手动输入模型名，如 gpt-5 / deepseek-reasoner">
+
+      <label class="lbl">思考强度 (reasoning effort)</label>
+      <select id="aiEffort" class="input">
+        <option value="none">不使用（快速回答）</option>
+        <option value="minimal">minimal · 极浅</option>
+        <option value="low">low · 浅</option>
+        <option value="medium">medium · 中</option>
+        <option value="high">high · 深</option>
+      </select>
+
+      <label class="lbl">最大输出 Token</label>
+      <select id="aiMaxToken" class="input">
+        <option value="512">512</option>
+        <option value="1024">1024</option>
+        <option value="2048">2048</option>
+        <option value="4096">4096</option>
+        <option value="8192">8192</option>
+        <option value="16384">16384</option>
+        <option value="32768">32768</option>
+        <option value="unlimited">无限制（不传该参数）</option>
+      </select>
+
+      <label class="lbl">温度 <span id="aiTempVal" class="muted">0.7</span></label>
+      <input id="aiTemp" class="input range" type="range" min="0" max="2" step="0.1" value="0.7">
+
+      <label class="lbl">系统提示词（可自由编辑）</label>
+      <textarea id="aiSys" class="input area" rows="4"></textarea>
+      <div class="chips" id="aiPromptPresets"></div>
+      <label class="row-check"><input type="checkbox" id="aiStream"> 流式输出（打字机效果）</label>
+      <div class="row-gap"><button class="btn" id="aiSave">保存配置</button><button class="btn ghost" id="aiTest">测试连接</button></div>
+    </div>
+
+    <div class="chips" id="aiQuick"></div>
+    <div id="aiChat" class="chat"></div>
+
+    <div class="composer">
+      <textarea id="aiInput" class="composer-input" rows="1" placeholder="问点什么…（例如：帮我区分は和が的用法）"></textarea>
+      <button class="btn send" id="aiSend">发送</button>
+      <button class="btn tiny hidden" id="aiStop">停止</button>
+    </div>
+  </section>
+
+  <!-- ================= 设置 ================= -->
+  <section id="view-set" class="view">
+    <div class="section-title">学习设置</div>
+    <div class="card">
+      <label class="lbl">每日新词目标</label>
+      <input id="setGoal" class="input" type="number" min="5" max="200" step="5">
+      <label class="lbl">默认起始等级</label>
+      <select id="setLevel" class="input">
+        <option>N5</option><option>N4</option><option>N3</option><option>N2</option><option>N1</option>
+      </select>
+      <label class="lbl">主题</label>
+      <select id="setTheme" class="input">
+        <option value="dark">深色</option><option value="light">浅色</option>
+      </select>
+      <label class="lbl">释义语言（单词卡释义 & 测验选项）</label>
+      <select id="setDefLang" class="input">
+        <option value="zh">中文（默认 · 译过就用中文，没译过回退原文）</option>
+        <option value="en">英文（用词库原始释义）</option>
+      </select>
+      <label class="lbl">语音朗读</label>
+      <select id="setTts" class="input">
+        <option value="online">在线语音（联网下载，推荐）</option>
+        <option value="system">系统 TTS</option>
+        <option value="off">关闭</option>
+      </select>
+      <div class="row-gap"><button class="btn ghost" id="setTtsTest">🔊 试听一句</button></div>
+      <label class="lbl">语速 <span id="setRateVal" class="muted">0.9</span></label>
+      <input id="setRate" class="input range" type="range" min="0.5" max="1.5" step="0.1" value="0.9">
+      <label class="lbl">JLPT 考试日期（留空 = 自动按官方 7月/12月首个周日）</label>
+      <input id="setJlptDate" class="input" type="date">
+      <div class="row-gap"><button class="btn" id="setSave">保存设置</button></div>
+    </div>
+
+    <div class="section-title">数据备份 / 迁移</div>
+    <div class="card">
+      <div class="row-gap">
+        <button class="btn" id="btnExport">导出学习进度</button>
+        <button class="btn ghost" id="btnImport">导入进度</button>
+        <button class="btn danger" id="btnReset">清空全部数据</button>
+      </div>
+      <label class="row-check" style="margin-top:10px"><input type="checkbox" id="ioFull"> 导出时包含词库词条（文件会很大，可能几 MB）</label>
+      <div class="hint">默认只导出学习进度 / 设置 / 收藏 / 单词本 / AI 缓存（几十 KB，秒完成）；词库可在「词库」页重新下载。导出内容会自动复制到剪贴板，文本框只显示前 1200 字符预览。</div>
+      <textarea id="ioArea" class="input area" rows="5" placeholder="导出的 JSON 会显示在这里；粘贴 JSON 后点「导入进度」"></textarea>
+    </div>
+
+    <div class="section-title">导入自定义词库</div>
+    <div class="card">
+      <textarea id="customVocab" class="input area" rows="4" placeholder="每行一个词：表記|かな|中文释义|词性|等级&#10;例：無茶苦茶|むちゃくちゃ|乱七八糟|形2|N2"></textarea>
+      <div class="row-gap"><button class="btn" id="btnAddVocab">导入词库</button></div>
+    </div>
+
+    <div class="section-title">关于</div>
+    <div class="card about">
+      <p><b>日本語マスター v1.9</b> · 单文件离线日语学习 App（WebView 内核 + 原生 TTS / 网络桥）</p>
+            <p>· 语法学习：内置 JLPT N5→N1 语法点，支持浏览搜索、收藏、卡片学习、语法测验与 AI 讲解。</p>
+            <p>· 拼写记忆算法：简化 SM-2 间隔重复，越熟间隔越长。</p>
+      <p>· 语音：默认<b>在线语音</b>（有道/百度/Google 免费发音接口下载 mp3 并本地缓存），失败自动回退系统 TTS。</p>
+      <p>· 词库：内置 N5→N1 核心词 <b id="aboutCount">0</b> 词；「词库」页可联网下载 eggrolls JLPT 一万词（中文释义 + 例句 + 声调 + 真题频次），也支持自定义链接、粘贴导入、AI 生成。</p>
+      <p>· 单词详情：点词库任意单词即可查看释义 / 例句 / 声调，可发音、收藏到单词本、让 AI 写例句或直接提问；列表支持按假名、等级、复习时间、真题频次等排序。</p>
+      <p>· AI：任意 OpenAI 兼容接口（OpenAI、DeepSeek、OpenRouter、Kimi、通义、本地 Ollama…），模型列表由 <code>/models</code> 官方接口实时获取。</p>
+      <p class="muted">所有数据仅存于本机 localStorage，API Key 亦只保存在本机。</p>
+    </div>
+  </section>
+
+  <!-- ================= 语法 ================= -->
+  <section id="view-grammar" class="view">
+    <div class="card gram-head">
+      <div class="row-between">
+        <b>📐 语法学习</b>
+        <span class="pill" id="gLvPill">N5</span>
+      </div>
+      <div class="gram-stats" id="gStats"></div>
+      <div class="row-gap gram-actions">
+        <button class="btn" id="gLearnBtn">📇 卡片学习</button>
+        <button class="btn ghost" id="gQuizBtn">🎯 语法测验</button>
+      </div>
+      <div class="hint">离线内置 JLPT N5→N1 语法：掌握接续、释义、易错点与双语例句；卡片学习按「需巩固 / 模糊 / 已掌握」记录进度。</div>
+    </div>
+
+    <div class="chips" id="gLevelChips"></div>
+    <div class="card g-tools">
+      <input class="input" id="gSearch" placeholder="搜索语法 / 中文释义 / 接续 / 例句">
+      <div class="chips" id="gFilterChips"></div>
+      <div class="wl-count" id="gCount"></div>
+    </div>
+    <div id="gList" class="g-list"></div>
+  </section>
+
+</main>
+
+<nav id="tabbar">
+  <button data-tab="home" class="on"><span>🏠</span>首页</button>
+  <button data-tab="vocab"><span>📚</span>单词</button>
+  <button data-tab="kana"><span>✍️</span>五十音</button>
+  <button data-tab="grammar"><span>📐</span>语法</button>
+  <button data-tab="lib"><span>🌐</span>词库</button>
+  <button data-tab="ai"><span>🤖</span>AI</button>
+</nav>
+
+<div id="study" class="study hidden">
+  <div class="st-top">
+    <button id="stClose" class="st-close" aria-label="退出">✕</button>
+    <div class="st-progress"><i id="stBar"></i></div>
+    <div class="st-count" id="stCount">0 / 0</div>
+  </div>
+  <div class="st-modes" id="stModes"></div>
+  <div class="st-body" id="stBody"></div>
+  <div class="st-actions" id="stActions"></div>
+</div>
+
+<div id="wordSheet" class="modal hidden" role="dialog">
+  <div class="modal-card ws-card">
+    <div class="ws-head">
+      <button class="icon-btn" id="wsClose" aria-label="关闭">✕</button>
+      <div class="ws-title">单词详情</div>
+      <button class="icon-btn" id="wsFav" aria-label="收藏">♡</button>
+    </div>
+    <div id="wsBody" class="ws-body"></div>
+    <div class="ws-ask">
+      <input id="wsAskInput" class="input" placeholder="直接问 AI：这个词怎么用？和近义词怎么区分？">
+      <button class="btn" id="wsAskSend">发送</button>
+    </div>
+    <div id="wsAskChips" class="chips ws-chips"></div>
+    <div id="wsAskOut" class="md ws-ask-out"></div>
+  </div>
+</div>
+
+<div id="grammarSheet" class="modal hidden" role="dialog">
+  <div class="modal-card ws-card gs-card">
+    <div class="ws-head">
+      <button class="icon-btn" id="gsClose" aria-label="关闭">✕</button>
+      <div class="ws-title">语法详情</div>
+      <button class="icon-btn" id="gsFav" aria-label="收藏">♡</button>
+    </div>
+    <div id="gsBody" class="ws-body"></div>
+    <div class="ws-btns gram-sheet-btns">
+      <button class="btn ghost" id="gsMaster">✓ 标记已掌握</button>
+      <button class="btn ghost" id="gsAI">🤖 AI 讲解</button>
+    </div>
+  </div>
+</div>
+
+<div id="gramStudy" class="study hidden">
+  <div class="st-top">
+    <button id="gstClose" class="st-close" aria-label="退出">✕</button>
+    <div class="st-progress"><i id="gstBar"></i></div>
+    <div class="st-count" id="gstCount">0 / 0</div>
+  </div>
+  <div class="st-modes" id="gstModes"></div>
+  <div class="st-body" id="gstBody"></div>
+  <div class="st-actions" id="gstActions"></div>
+</div>
+
+<div id="toast" class="toast"></div>
+
+<script src="md.js"></script>
+<script src="data_kana.js"></script>
+<script src="data_vocab.js"></script>
+<script src="data_grammar.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

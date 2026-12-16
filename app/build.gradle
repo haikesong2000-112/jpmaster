@@ -1,0 +1,53 @@
+plugins {
+    id 'com.android.application'
+}
+
+// 固定签名密钥：仓库根目录 ../jpm.keystore 或工程内 ./jpm.keystore
+// 由 GitHub Actions 首次自动 keytool 生成并回写仓库，之后每次构建都用它，
+// 所以新版本可以直接覆盖安装，不需要先卸载旧版。
+def keystoreFile = [rootProject.file('jpm.keystore'), rootProject.file('../jpm.keystore')]
+        .find { it != null && it.exists() }
+
+android {
+    namespace 'com.jpmaster.jp'
+    compileSdk 34
+
+    defaultConfig {
+        applicationId "com.jpmaster.jp"
+        minSdk 21
+        targetSdk 34
+        versionCode 9
+        versionName "1.9"
+    }
+
+    signingConfigs {
+        release {
+            if (keystoreFile != null) {
+                storeFile keystoreFile
+                storePassword 'jpmPass123'
+                keyAlias 'jpm'
+                keyPassword 'jpmPass123'
+            }
+        }
+    }
+
+    buildTypes {
+        debug {
+            // 关键：debug 也用固定签名，否则每次 CI 都是随机 debug 签名 → 必须卸载重装
+            if (keystoreFile != null) signingConfig signingConfigs.release
+        }
+        release {
+            minifyEnabled false
+            if (keystoreFile != null) signingConfig signingConfigs.release
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}
+
+dependencies {
+    // 零第三方依赖：只用 Android 系统 API（WebView / TTS / HttpURLConnection）
+}

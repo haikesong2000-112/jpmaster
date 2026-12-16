@@ -67,4 +67,4 @@ v1.9 新增「语法」Tab 与首页快捷入口，内置 `app/src/main/assets/d
 
 - `npm test`（Node 内置测试）：数据完整性（语法 92 条、词库 421 词、五十音 6 段）、前端资源语法与 `md.js` 渲染、版本号一致性与仓库规范检查全部通过。
 - 前端功能已在浏览器中自测：语法浏览 / 等级筛选 / 跨等级搜索 / 收藏 / 卡片学习 / 测验 / 进度保存与导出恢复正常。
-- 本地按 GitHub Actions 相同步骤（JDK 17 + Gradle 8.5 + android-34）执行 `gradle --no-daemon assembleDebug` 构建成功，产物与 `apk/jpmaster-debug-v1.9.apk` 一致。
+- 本地按 GitHub Actions 相同步骤（JDK 17 + Gradle 8.5 + android-34）执行 `gradle --no-daemon assembleDebug`：v1.9 原始源码构建成功，产物与归档的 `apk/jpmaster-debug-v1.9.apk` 一致（744,001 字节，哈希见上）；仓库规范化更新文件头注释后再次构建仍成功（744,125 字节，仅调试行号变化导致体积与哈希略有差异，功能不变）。

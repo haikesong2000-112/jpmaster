@@ -2,21 +2,33 @@
 
 本项目的所有重要变更都记录在此文件中。格式参考 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，版本号遵循 `主版本.次版本` 规则（与 `versionName` 对应），每个版本递增 `versionCode`。
 
-> 说明：v1.1–v1.8 的发布日期未单独记录，按版本号倒序排列；v1.9 发布于 2026-12-16，对应 `versionCode 9`。
+> 说明：v1.1–v1.8 的发布日期未单独记录，按版本号倒序排列；v1.9、v2.0 发布于 2026-12-16，分别对应 `versionCode 9` / `10`。
 
 ## [Unreleased]
 
+（暂无）
+
+## [2.0] - 2026-12-16
+
+版本号：`versionCode 10` / `versionName "2.0"`。发布说明见 [docs/RELEASE_NOTES_v2.0.md](docs/RELEASE_NOTES_v2.0.md)。应用更名为「语言骚舒者」（包名 `com.jpmaster.jp` 与固定签名不变，可直接覆盖升级）。
+
 ### Added
-- 开源仓库规范化：`LICENSE`（MIT）、`.gitignore`、`.gitattributes`、`.editorconfig`、`CONTRIBUTING.md`、`CODE_OF_CONDUCT.md`、Issue / PR 模板、发布说明与零依赖 Node 测试（`npm test`）。
-- CI 工作流 `.github/workflows/ci.yml`：在 Node 20 上运行 JS 语法检查、数据完整性与工程一致性测试。
+- **6 门新语言**：西班牙语（`es`）、韩语（`ko`）、法语（`fr`）、德语（`de`）、俄语（`ru`）、意大利语（`it`）；每门语言含 50 个内置词（CEFR A1–C1 每级 10 词）、15 条语法（每级 3 条）、字母表与读音数据、问候语、系统提示词、提示词预设、快捷提问与朗读示例。
+- **多语言切换**：首页顶部语言切换条与「设置 → 学习语言」；各语言独立保存当前等级（`S.langLv`）、单词记录、语法进度、字母表进度、收藏、联网词库与正确率。
+- **遗忘曲线覆盖全部语言**：所有语言共用简化 SM-2 间隔重复（忘记约 10 分钟、模糊短间隔、认识正常间隔、秒懂长间隔、最长 365 天），词义测验与拼写测验同样计入复习曲线；单词 id 按语言隔离，日语沿用 v1.9 格式。
+- **多语言语音**：`MainActivity.speak(text, lang, rate)` 按 BCP-47 设置系统 TTS Locale；`speakNet(text, rate, lang)` 按语言选择在线 TTS 源与缓存文件，失败自动回退系统 TTS。
+- **桌面自动化脚本** `desktop/`：`scripts-auto.mjs`（`release` / `update` / `watch`）、`auto-release.ps1`、`auto-update.ps1`、`一键发布.cmd`、`一键更新.cmd`、`监听自动发布.cmd`、`README.md`；支持源码有变化自动上传 GitHub、等待 Actions 构建成功并下载新 APK，以及脚本自身从仓库 `desktop/` 自动更新。
+- 开源仓库规范化：`LICENSE`（MIT）、`.gitignore`、`.gitattributes`、`.editorconfig`、`CONTRIBUTING.md`、`CODE_OF_CONDUCT.md`、Issue / PR 模板、零依赖 Node 测试（`npm test`）与 CI 工作流 `.github/workflows/ci.yml`。
 
 ### Changed
-- 应用源码迁入仓库根目录（`app/`、`build.gradle`、`settings.gradle`、`gradle.properties`），不再依赖根目录压缩包。
-- README 重写为完整的项目文档（简介、功能、下载安装、使用指南、示例、目录结构、开发测试、贡献指南）。
-- 更新 `app.js` 与 `MainActivity.java` 中已过期的文件头 / 桥接注释，移除已下线模块的描述。
+- 应用名称、页面标题、品牌区与关于页更新为「语言骚舒者」。
+- 应用源码迁入仓库根目录（`app/`、`build.gradle`、`settings.gradle`、`gradle.properties`），不再依赖根目录压缩包；README 重写为完整项目文档。
+- 代码重构：新增课程数据文件 `data_es.js` / `data_ko.js` / `data_fr.js` / `data_de.js` / `data_ru.js` / `data_it.js` 与注册表 `data_courses.js`；`app.js` 以 `loadCourseData()` / `switchCourse()` / `applyCourseChrome()` 统一驱动各语言；AI 提示词、快捷提问与词库生成校验按语言动态生成；移除硬编码日语常量。
+- 测试由 13 个用例扩展到 21 个，覆盖 7 门语言数据、字母表、多语言界面容器、课程函数与桌面脚本规范。
 
 ### Removed
 - 移除已被源码取代的 `jpmaster_apk_project.zip`。
+- 移除已下线的 B站 过期注释与硬编码的日语提示词常量。
 
 ## [1.9] - 2026-12-16
 

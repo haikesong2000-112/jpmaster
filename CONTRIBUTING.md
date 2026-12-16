@@ -111,20 +111,22 @@ Closes #12
 
 ## 修改数据文件
 
-三个离线数据文件都在 `app/src/main/assets/` 下，修改后必须通过 `npm test`：
+课程数据文件都在 `app/src/main/assets/` 下，修改后必须通过 `npm test`：
 
 | 文件 | 结构 | 约定 |
 | --- | --- | --- |
-| `data_grammar.js` | `window.GRAMMAR_DATA = [{lv, g, mean, conn, note, ex: [[日文, 中文], ...]}]` | `lv` 为 `N5`–`N1`；`g` 同等级内唯一；`ex` 至少 2 组且每句日文含假名、中文翻译含汉字；字段非空、无 `U+FFFD` |
-| `data_vocab.js` | `window.VOCAB_RAW = \`表記\|かな\|中文释义\|词性\|等级\` 多行文本` | 每行 5 列；读音只含假名；等级为 `N5`–`N1`；`表記 + かな` 不重复 |
-| `data_kana.js` | `window.KANA = { hira, kata, dakuHira, dakuKata, youonHira, youonKata }` | 行对象 `{ r, k: [...], y: [...] }`；`k` 与 `y` 等长；无假名的位置 `k` 与 `y` 同时留空 |
+| `data_courses.js` | `window.COURSES = [ja, ...COURSE_EXTRA.es/ko/fr/de/ru/it]` | 汇总 7 门语言并补全默认值；新增语言时需在 `order` 中登记并在 `ui.html` 中引入脚本 |
+| `data_grammar.js`（日语） | `window.GRAMMAR_DATA = [{lv, g, mean, conn, note, ex: [[日文, 中文], ...]}]` | `lv` 为 `N5`–`N1`；`g` 同等级内唯一；`ex` 至少 2 组且日文含假名、中文含汉字；字段非空、无 `U+FFFD` |
+| `data_vocab.js`（日语） | `window.VOCAB_RAW = \`表記\|かな\|中文释义\|词性\|等级\` 多行文本` | 每行 5 列；读音只含假名；等级为 `N5`–`N1`；`表記 + かな` 不重复 |
+| `data_kana.js`（日语五十音） | `window.KANA = { hira, kata, dakuHira, dakuKata, youonHira, youonKata }` | 行对象 `{ r, k: [...], y: [...] }`；`k` 与 `y` 等长；无假名的位置 `k` 与 `y` 同时留空 |
+| `data_es.js` / `data_ko.js` / `data_fr.js` / `data_de.js` / `data_ru.js` / `data_it.js` | `window.COURSE_EXTRA.<lang> = { id, name, native, tts, ttsNet, script, levels, chart, vocabRaw, grammar, sysPrompt, ... }` | 每级 10 词（共 50 词）、每级 3 条语法（共 15 条）；等级 `A1`–`C1`；`vocabRaw` 为 `单词\|读音\|中文释义\|词性\|等级`；`script` 取 `latin` / `hangul` / `cyrillic`；拉丁语系与意大利语撇号使用 `’`（U+2019） |
 
-> 当前测试断言的基线数量：语法 92 条（N5 20 / N4 20 / N3 20 / N2 16 / N1 16）、词库 421 词（N5 91 / N4 76 / N3 84 / N2 90 / N1 80）、五十音 6 个分段 11/11/5/5/11/11 行。扩充数据时请同步更新 `tests/data.test.mjs` 中的期望值，并在提交正文中说明数据来源或校对依据。
+> 当前测试断言的基线数量：日语语法 92 条（N5 20 / N4 20 / N3 20 / N2 16 / N1 16）、日语词库 421 词（N5 91 / N4 76 / N3 84 / N2 90 / N1 80）；每门新增语言词库 50 词（A1–C1 各 10）、语法 15 条（每级 3 条）；合计 721 词 / 182 条语法。扩充数据或新增语言时请同步更新 `tests/data.test.mjs` 中的期望值，并在提交正文中说明数据来源或校对依据。
 
 ## 测试与验证
 
 ```bash
-npm test          # 全部 13 个用例：data / assets / project
+npm test          # 全部 21 个用例：data / assets / project
 npm run check:js  # 仅 JS 语法检查
 ```
 
@@ -132,7 +134,8 @@ npm run check:js  # 仅 JS 语法检查
 
 - [ ] `npm test` 全部通过（新增功能请同时补充或更新 `tests/` 下对应用例）。
 - [ ] 改动 Java、Gradle 或 Manifest 后已本地执行 `gradle --no-daemon assembleDebug` 并确认构建成功。
-- [ ] 改动 UI / 交互后已在浏览器或真机上自测（可打开 `app/src/main/assets/ui.html` 或安装新构建的 APK）。
+- [ ] 改动 UI / 交互后已在浏览器或真机上自测（可打开 `app/src/main/assets/ui.html` 或安装新构建的 APK）；涉及多语言时请至少切换 7 门语言各检查一次首页 / 单词 / 语法 / 字母表 / 词库。
+- [ ] 改动 `desktop/` 脚本后已用 `--dry-run` 验证 `release` 与 `update` 流程（注意：`desktop/` 下的脚本会被桌面端自动拉取更新，提交前需确认逻辑无误）。
 - [ ] 版本号相关改动已同步更新 `app/build.gradle`、`MainActivity.getVersion()`、`package.json`、`CHANGELOG.md`、`docs/RELEASE_NOTES_v*.md` 与 README。
 - [ ] 没有提交构建产物（`build/`、`.gradle/`、`out/`、`*.apk` 临时文件），也没有泄露 API Key 等敏感信息。
 
@@ -146,11 +149,12 @@ npm run check:js  # 仅 JS 语法检查
 
 ## 发布新版本清单
 
-由维护者执行，以 `1.9 → 2.0` 为例：
+由维护者执行，以 `2.0 → 2.1` 为例：
 
-1. 更新 `app/build.gradle`：`versionCode` 加 1、`versionName "2.0"`。
-2. 更新 `app/src/main/java/com/jpmaster/jp/MainActivity.java` 中 `getVersion()` 的返回值为 `"2.0"`，并同步 `package.json` 的 `version`（如 `"2.0.0"`）。
-3. 在 `CHANGELOG.md` 顶部新增 `## [2.0] - YYYY-MM-DD` 小节，并新增 `docs/RELEASE_NOTES_v2.0.md`。
+1. 更新 `app/build.gradle`：`versionCode` 加 1、`versionName "2.1"`。
+2. 更新 `app/src/main/java/com/jpmaster/jp/MainActivity.java` 中 `getVersion()` 的返回值为 `"2.1"`，并同步 `package.json` 的 `version`（如 `"2.1.0"`）。
+3. 在 `CHANGELOG.md` 顶部新增 `## [2.1] - YYYY-MM-DD` 小节，并新增 `docs/RELEASE_NOTES_v2.1.md`。
 4. 更新 `README.md` 中的版本徽章、当前版本说明与更新日志摘要。
 5. 运行 `npm test` 并通过；推送 `main` 触发 **Build Debug APK**，确认 Release `apk-latest` 已更新且使用 `jpm.keystore` 签名。
-6. 在 GitHub 仓库页面更新 About 描述、Topics，必要时更新 Social preview。
+6. 桌面端可直接双击 `语言骚舒者\tools\一键更新.cmd` 拉取最新源码与 APK；或修改源码后双击 `一键发布.cmd` 自动上传并构建。
+7. 在 GitHub 仓库页面更新 About 描述、Topics，必要时更新 Social preview。

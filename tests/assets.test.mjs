@@ -9,9 +9,10 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
-import { ASSETS_DIR, readAsset, loadBrowserScript } from './helpers.mjs';
+import { ASSETS_DIR, COURSE_SCRIPTS, readAsset, loadBrowserScript } from './helpers.mjs';
 
-const JS_ASSETS = ['md.js', 'data_kana.js', 'data_vocab.js', 'data_grammar.js', 'app.js'];
+const JS_ASSETS = ['md.js', ...COURSE_SCRIPTS, 'app.js'];
+const EXPECTED_SCRIPTS = ['md.js', ...COURSE_SCRIPTS, 'app.js'];
 
 test('JS 资源通过 node --check 语法检查', () => {
   for (const name of JS_ASSETS) {
@@ -24,17 +25,42 @@ test('JS 资源通过 node --check 语法检查', () => {
 
 test('ui.html：引用的本地资源都存在，数据脚本先于 app.js 加载', () => {
   const html = readAsset('ui.html');
-  assert.match(html, /<title>日本語マスター/, '页面标题应为 日本語マスター');
+  assert.match(html, /<title>语言骚舒者/, '页面标题应为 语言骚舒者');
 
   const refs = [...html.matchAll(/(?:src|href)="([^"]+)"/g)].map((m) => m[1]);
-  assert.ok(refs.length >= 6, 'ui.html 应引用 style.css 与 5 个脚本');
+  assert.ok(refs.length >= 12, 'ui.html 应引用 style.css 与全部脚本');
   for (const ref of refs) {
     if (/^(https?:)?\/\//.test(ref) || ref.startsWith('data:')) continue;
     assert.ok(fs.existsSync(path.join(ASSETS_DIR, ref)), `ui.html 引用了不存在的资源：${ref}`);
   }
 
   const order = [...html.matchAll(/<script\s+src="([^"]+)"/g)].map((m) => m[1]);
-  assert.deepEqual(order, ['md.js', 'data_kana.js', 'data_vocab.js', 'data_grammar.js', 'app.js']);
+  assert.deepEqual(order, EXPECTED_SCRIPTS, '脚本加载顺序应为 md.js → 各语言数据 → data_courses.js → app.js');
+});
+
+test('ui.html：多语言入口与关键容器齐全', () => {
+  const html = readAsset('ui.html');
+  for (const id of ['langChips', 'setLang', 'setLevel', 'jlptCard', 'jaLibBox', 'nonJaLibHint', 'kanaScriptSeg', 'kanaCatSeg', 'kanaTitle', 'kanaQuizTitle', 'aiHeaderTitle', 'aboutVer', 'aboutLangs', 'grammarHint']) {
+    assert.ok(html.includes(`id="${id}"`), `ui.html 缺少 id="${id}" 的容器`);
+  }
+  assert.match(html, /id="tabKanaTxt"/, '底部导航应可动态切换字母表名称');
+  assert.match(html, /id="quickKanaTxt"/, '首页快捷入口应可动态切换字母表名称');
+});
+
+test('app.js：多语言核心函数与课程隔离逻辑存在', () => {
+  const app = readAsset('app.js');
+  for (const fn of ['activeCourse', 'loadCourseData', 'switchCourse', 'applyCourseChrome', 'renderLangChips', 'wordId', 'buildBaseWords', 'validReading', 'aiSys', 'promptPresets', 'aiQuickList', 'wordAsks', 'rebuildGrammar', 'langLibIds', 'libPrefix', 'kanaKey']) {
+    assert.ok(new RegExp(`function\\s+${fn}\\s*\\(`).test(app), `app.js 缺少函数 ${fn}`);
+  }
+  assert.match(app, /const COURSES = Array\.isArray\(window\.COURSES\)/, 'app.js 应从 window.COURSES 读取课程注册表');
+  assert.match(app, /S\.set\.lang/, 'app.js 应持久化当前学习语言');
+  assert.match(app, /S\.langLv/, 'app.js 应记住各语言上次选择的等级');
+  assert.match(app, /BRIDGE\.speakNet\(t, S\.set\.rate, C\.ttsNet/, '在线语音应传入当前语言代码');
+  assert.match(app, /BRIDGE\.speak\(t, C\.tts \|\| 'ja-JP', S\.set\.rate\)/, '系统 TTS 应传入当前语言 BCP-47 标签');
+  assert.match(app, /r\.iv = 10\/1440/, 'SM-2 遗忘曲线：忘记后应重置为 10 分钟（10/1440 天）');
+  assert.match(app, /Math\.min\(365, r\.iv\*r\.ease\*1\.35\)/, 'SM-2 遗忘曲线：秒懂最长间隔应为 365 天');
+  assert.equal(app.includes('PROMPT_PRESETS'), false, '旧的日语硬编码提示词常量应已替换为 promptPresets()');
+  assert.equal(app.includes('AI_QUICK'), false, '旧的日语硬编码快捷提问应已替换为 aiQuickList()');
 });
 
 test('md.js：可加载并渲染基础 Markdown / LaTeX', () => {

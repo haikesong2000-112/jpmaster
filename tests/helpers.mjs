@@ -50,3 +50,20 @@ export function hasKana(text) {
 export function hasReplacementChar(text) {
   return String(text).includes('\uFFFD');
 }
+
+/** 课程数据脚本的加载顺序（与 ui.html 保持一致） */
+export const COURSE_SCRIPTS = [
+  'data_kana.js', 'data_vocab.js', 'data_grammar.js',
+  'data_es.js', 'data_ko.js', 'data_fr.js', 'data_de.js', 'data_ru.js', 'data_it.js',
+  'data_courses.js',
+];
+
+/** 在同一个沙箱里按顺序加载全部课程数据脚本，返回 window（含 COURSES 注册表） */
+export function loadCourses() {
+  const window = {};
+  const context = vm.createContext({ window, console });
+  for (const name of COURSE_SCRIPTS) {
+    vm.runInContext(readAsset(name), context, { filename: name });
+  }
+  return window;
+}

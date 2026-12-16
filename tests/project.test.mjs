@@ -34,6 +34,8 @@ test('版本号在各处保持一致', () => {
   assert.ok(repoExists('docs', `RELEASE_NOTES_v${versionName}.md`), `应存在 docs/RELEASE_NOTES_v${versionName}.md`);
   const readme = readRepo('README.md');
   assert.ok(readme.includes(`v${versionName}`), 'README.md 应标明当前版本号');
+  assert.ok(readme.includes('语言骚舒者'), 'README.md 应使用新应用名「语言骚舒者」');
+  assert.ok(readme.includes('西班牙语') && readme.includes('意大利语'), 'README.md 应介绍新增的 6 门语言');
 });
 
 test('Android 工程关键配置齐全', () => {
@@ -41,7 +43,7 @@ test('Android 工程关键配置齐全', () => {
   assert.match(manifest, /android:name="\.MainActivity"/);
   assert.match(manifest, /android:exported="true"/);
   assert.match(manifest, /android\.permission\.INTERNET/);
-  assert.match(manifest, /android:label="日本語マスター"/);
+  assert.match(manifest, /android:label="语言骚舒者"/);
 
   assert.match(appGradle, /applicationId\s+"com\.jpmaster\.jp"/);
   assert.match(appGradle, /compileSdk\s+34/);
@@ -71,6 +73,21 @@ test('仓库文档与协作模板齐全', () => {
     '.github/ISSUE_TEMPLATE/config.yml',
     '.github/workflows/build-from-zip.yml',
     '.github/workflows/ci.yml',
+    'app/src/main/assets/data_es.js',
+    'app/src/main/assets/data_ko.js',
+    'app/src/main/assets/data_fr.js',
+    'app/src/main/assets/data_de.js',
+    'app/src/main/assets/data_ru.js',
+    'app/src/main/assets/data_it.js',
+    'app/src/main/assets/data_courses.js',
+    'docs/RELEASE_NOTES_v2.0.md',
+    'desktop/README.md',
+    'desktop/scripts-auto.mjs',
+    'desktop/auto-release.ps1',
+    'desktop/auto-update.ps1',
+    'desktop/一键发布.cmd',
+    'desktop/一键更新.cmd',
+    'desktop/监听自动发布.cmd',
   ];
   for (const rel of required) {
     assert.ok(repoExists(...rel.split('/')), `缺少仓库文件：${rel}`);
@@ -99,5 +116,21 @@ test('工作流 YAML 基本规范', () => {
 test('仓库不残留构建产物目录', () => {
   for (const dir of ['.gradle', 'build', 'out', 'app/build', '.idea']) {
     assert.equal(repoExists(...dir.split('/')), false, `仓库中不应包含构建产物目录 ${dir}/`);
+  }
+});
+
+test('桌面自动化脚本：语法与关键功能齐全', () => {
+  const mjs = readRepo('desktop', 'scripts-auto.mjs');
+  for (const token of ['release', 'update', 'watch', 'dry-run', 'Build Debug APK', 'apk-latest', 'jpmaster-debug.apk']) {
+    assert.ok(mjs.includes(token), `desktop/scripts-auto.mjs 应包含 ${token}`);
+  }
+  const rel = readRepo('desktop', 'auto-release.ps1');
+  assert.match(rel, /scripts-auto\.mjs/, 'auto-release.ps1 应调用 scripts-auto.mjs');
+  const upd = readRepo('desktop', 'auto-update.ps1');
+  assert.match(upd, /scripts-auto\.mjs/, 'auto-update.ps1 应调用 scripts-auto.mjs');
+  for (const cmd of ['一键发布.cmd', '一键更新.cmd', '监听自动发布.cmd']) {
+    const text = readRepo('desktop', cmd);
+    assert.match(text, /chcp 65001/, `${cmd} 应设置 UTF-8 代码页`);
+    assert.match(text, /powershell/i, `${cmd} 应调用 PowerShell 脚本`);
   }
 });

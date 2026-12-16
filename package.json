@@ -1,8 +1,8 @@
 {
   "name": "jpmaster",
-  "version": "1.9.0",
+  "version": "2.0.0",
   "private": true,
-  "description": "日本語マスター（JPMaster）— 零第三方依赖的离线日语学习 Android App：N5→N1 背单词 / 语法 / 五十音 / 词库 / AI 老师",
+  "description": "语言骚舒者（原 JPMaster）— 零第三方依赖的七国语言离线学习 Android App：日语 / 西班牙语 / 韩语 / 法语 / 德语 / 俄语 / 意大利语，背单词（SM-2 遗忘曲线）/ 语法 / 字母表 / 词库 / AI 老师",
   "license": "MIT",
   "repository": {
     "type": "git",
@@ -10,9 +10,12 @@
   },
   "scripts": {
     "test": "node --test tests/",
-    "check:js": "node --check app/src/main/assets/app.js && node --check app/src/main/assets/md.js && node --check app/src/main/assets/data_grammar.js && node --check app/src/main/assets/data_kana.js && node --check app/src/main/assets/data_vocab.js"
+    "check:js": "node --check app/src/main/assets/app.js && node --check app/src/main/assets/md.js && node --check app/src/main/assets/data_courses.js && node --check app/src/main/assets/data_es.js && node --check app/src/main/assets/data_ko.js && node --check app/src/main/assets/data_fr.js && node --check app/src/main/assets/data_de.js && node --check app/src/main/assets/data_ru.js && node --check app/src/main/assets/data_it.js && node --check app/src/main/assets/data_grammar.js && node --check app/src/main/assets/data_kana.js && node --check app/src/main/assets/data_vocab.js"
   },
   "engines": {
     "node": ">=20"
+  },
+  "dependencies": {
+    "js-yaml": "^4.3.3"
   }
 }

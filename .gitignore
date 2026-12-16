@@ -1,0 +1,29 @@
+# ---------- Android / Gradle 构建产物 ----------
+.gradle/
+build/
+**/build/
+out/
+*.iml
+.idea/
+captures/
+.cxx/
+.externalNativeBuild/
+local.properties
+
+# ---------- 本机签名配置（如使用自己的正式签名，可建 keystore.properties） ----------
+# 注意：jpm.keystore 是本项目的固定签名密钥，云构建与本地构建都依赖它，
+# 因此有意提交到仓库，不要加入忽略规则（详见 README「固定签名」一节）。
+keystore.properties
+
+# ---------- 日志与临时文件 ----------
+*.log
+*.tmp
+*.bak
+npm-debug.log*
+
+# ---------- 系统 / 编辑器 ----------
+.DS_Store
+Thumbs.db
+*.swp
+*~
+.vscode/

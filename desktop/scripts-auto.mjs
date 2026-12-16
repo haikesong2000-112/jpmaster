@@ -112,14 +112,17 @@ function findToken(opts) {
   return null;
 }
 
-function httpsRequest(method, urlPath, headers, bodyBuf) {
+function httpsRequest(method, urlStr, headers, bodyBuf) {
   return new Promise((resolve, reject) => {
+    const u = new URL(urlStr.startsWith('http') ? urlStr : `https://${API_HOST}${urlStr}`);
+    const finalHeaders = { ...headers, Host: u.hostname, ...(bodyBuf ? { 'Content-Length': bodyBuf.length } : {}) };
     const req = https.request(
       {
-        host: API_HOST,
-        path: urlPath,
+        hostname: u.hostname,
+        port: u.port || 443,
+        path: u.pathname + u.search,
         method,
-        headers: { ...headers, ...(bodyBuf ? { 'Content-Length': bodyBuf.length } : {}) },
+        headers: finalHeaders,
       },
       (res) => {
         const chunks = [];
@@ -136,7 +139,7 @@ function httpsRequest(method, urlPath, headers, bodyBuf) {
 function createApi(token) {
   const baseHeaders = {
     Authorization: 'Bearer ' + token,
-    'User-Agent': `${APP_NAME}-desktop-auto`,
+    'User-Agent': 'LangMaster-desktop-auto',
     Accept: 'application/vnd.github+json',
     'X-GitHub-Api-Version': '2022-11-28',
   };
@@ -148,7 +151,14 @@ function createApi(token) {
     for (let attempt = 1; attempt <= 4; attempt++) {
       let res;
       try {
-        res = await httpsRequest(method, urlPath.startsWith('http') ? urlPath.replace(/^https?:\/\/[^/]+/, '') : urlPath, headers, bodyBuf);
+        res = await httpsRequest(method, urlPath, headers, bodyBuf);
+        // 跟随重定向（Release 资产下载会 302 到 objects.githubusercontent.com 临时地址，不带令牌）
+        let hops = 0;
+        while ([301, 302, 303, 307, 308].includes(res.status) && res.headers.location && hops < 5) {
+          hops++;
+          const nextUrl = new URL(res.headers.location, `https://${API_HOST}`).toString();
+          res = await httpsRequest('GET', nextUrl, { 'User-Agent': 'LangMaster-desktop-auto', Accept: '*/*' }, null);
+        }
       } catch (e) {
         if (attempt === 4) throw new Error(`${method} ${urlPath} 网络错误：${e.message}`);
         await sleep(1500 * attempt);

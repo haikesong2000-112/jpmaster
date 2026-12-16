@@ -1,7 +1,9 @@
 /* ============================================================
- *  日本語マスター v1.0  ·  app.js
- *  单词记忆(SM-2) / 五十音 / B站网课 / AI 助手(OpenAI 兼容)
- *  纯前端单页，无任何第三方库；原生能力通过 JpApp 桥接。
+ *  日本語マスター v1.9 · app.js
+ *  首页 / 背单词(SM-2) / 五十音 / 词库中心 / 语法学习 / AI 助手(OpenAI 兼容) / 设置
+ *  纯前端单页，零第三方依赖；原生能力（语音、HTTP 桥、剪贴板等）通过 window.JpApp 桥接。
+ *  依赖的全局数据：window.KANA（data_kana.js）、window.VOCAB_RAW（data_vocab.js）、
+ *  window.GRAMMAR_DATA（data_grammar.js）、window.MDRender（md.js）。
  * ============================================================ */
 'use strict';
 

@@ -40,11 +40,12 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 /**
- * 日本語マスター —— 原生壳：
- *   · WebView 承载界面（assets/ui.html）
- *   · 在线日语语音：从网络下载 mp3 → 缓存 → MediaPlayer 播放；失败回退系统 TTS
- *   · 同步 HTTP 桥（GET / POST），供 B站视频信息、字幕与 AI 接口使用
- *   · 外链 / App Scheme 唤起
+ * 日本語マスター —— 原生壳（只使用 Android 系统 API，零第三方依赖）：
+ *   · WebView 承载单页界面（assets/ui.html；开启 DOM Storage 供前端 localStorage 持久化）
+ *   · 语音朗读：优先生成在线语音（下载 mp3 → 本机缓存 → MediaPlayer 播放），失败或关闭时回退系统 TTS
+ *   · {@code JpApp} JS 桥：speak / speakNet / prefetchTts / stopSpeak、同步 HTTP（get / post）、
+ *     openExternal、toast、copyText、getVersion
+ *   · 返回键先交给页面 {@code window.__handleBack()} 处理（关闭弹层 / 返回上一视图），未处理时退出
  */
 public class MainActivity extends Activity {
 
@@ -424,7 +425,7 @@ public class MainActivity extends Activity {
                 conn.setInstanceFollowRedirects(true);
                 conn.setRequestProperty("User-Agent", UA_PC);
                 conn.setRequestProperty("Accept", "application/json, text/plain, */*");
-                // 自动附上 WebView 里的 Cookie（B站 登录态 SESSDATA），搜索/字幕接口才能用
+                // 自动附上 WebView 里已保存的 Cookie（如网页登录态），供需要登录态的接口使用
                 try {
                     String ck = android.webkit.CookieManager.getInstance().getCookie(url);
                     if (ck != null && !ck.isEmpty()) conn.setRequestProperty("Cookie", ck);
@@ -517,7 +518,7 @@ public class MainActivity extends Activity {
             return out.toString();
         }
 
-        /** 打开外部链接 / App Scheme（如 bilibili://search?keyword=...） */
+        /** 打开外部链接 / 自定义 Scheme（http、https 等交由系统浏览器或对应 App 处理） */
         @JavascriptInterface
         public void openExternal(final String url) {
             runOnUiThread(new Runnable() {

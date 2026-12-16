@@ -1,0 +1,79 @@
+name: 🐞 Bug 报告
+description: 报告应用运行中的问题（崩溃、显示异常、功能失效、构建失败等）
+title: "[Bug] "
+labels:
+  - bug
+body:
+  - type: markdown
+    attributes:
+      value: |
+        感谢你的反馈！提交前请先搜索已有 Issue，确认不是重复问题，并**不要**粘贴 API Key、`jpm.keystore` 密码等敏感信息。
+  - type: input
+    id: app-version
+    attributes:
+      label: 应用版本
+      description: 设置页显示的版本号，或 APK 文件名
+      placeholder: "v1.9（versionCode 9）"
+    validations:
+      required: true
+  - type: input
+    id: device
+    attributes:
+      label: 设备与系统
+      placeholder: "如：Xiaomi 14 / Android 14；或 GitHub Actions 构建环境"
+    validations:
+      required: true
+  - type: dropdown
+    id: area
+    attributes:
+      label: 问题涉及的模块
+      options:
+        - 背单词 / 单词详情
+        - 语法学习（v1.9）
+        - 五十音图
+        - 词库中心 / 联网词库
+        - AI 功能
+        - 语音朗读
+        - JLPT 倒计时 / 首页统计
+        - 设置 / 导入导出
+        - 构建 / 安装 / 其他
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: 复现步骤
+      description: 请尽量写出每一步点击与输入的内容
+      placeholder: |
+        1. 打开 App，进入「…」
+        2. 点击「…」
+        3. 看到「…」
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: 期望结果
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: 实际结果
+      description: 可附截图、报错提示或日志（注意遮挡个人信息与密钥）
+    validations:
+      required: true
+  - type: input
+    id: apk-source
+    attributes:
+      label: APK 来源
+      placeholder: "Releases apk-latest / apk/jpmaster-debug-v1.9.apk / 本地构建 / 其他"
+  - type: checkboxes
+    id: confirm
+    attributes:
+      label: 提交前确认
+      options:
+        - label: 我已搜索过现有 Issue，确认不是重复问题
+          required: true
+        - label: 我确认内容中不包含 API Key、签名密钥或他人隐私信息
+          required: true

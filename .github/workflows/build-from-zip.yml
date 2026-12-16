@@ -123,9 +123,9 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           tag_name: apk-latest
-          name: 日本語マスター APK（最新构建）
+          name: 语言骚舒者 APK（最新构建）
           body: |
-            自动云构建的 debug APK（Gradle 8.5 + android-34）。
+            自动云构建的 debug APK（Gradle 8.5 + android-34），包含 7 种语言：日语 / 西班牙语 / 韩语 / 法语 / 德语 / 俄语 / 意大利语。
             签名固定为仓库里的 jpm.keystore，所以以后升级可以直接覆盖安装，不用先卸载。
             下载 `jpmaster-debug.apk` → 手机上点开安装（允许「安装未知来源应用」）。
           files: out/jpmaster-debug.apk

@@ -1,0 +1,52 @@
+/**
+ * 测试公共工具：定位仓库根目录、读取资源文件、在隔离的 vm 上下文里加载浏览器端脚本。
+ * 仅使用 Node 内置模块，不引入任何第三方依赖。
+ */
+import fs from 'node:fs';
+import path from 'node:path';
+import vm from 'node:vm';
+import { fileURLToPath } from 'node:url';
+
+export const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+export const ASSETS_DIR = path.join(ROOT, 'app', 'src', 'main', 'assets');
+
+/** 读取 assets 目录下的前端资源（UTF-8） */
+export function readAsset(name) {
+  return fs.readFileSync(path.join(ASSETS_DIR, name), 'utf8');
+}
+
+/** 读取仓库内任意文件（相对仓库根目录，UTF-8） */
+export function readRepo(...segments) {
+  return fs.readFileSync(path.join(ROOT, ...segments), 'utf8');
+}
+
+/** 仓库内文件/目录是否存在 */
+export function repoExists(...segments) {
+  return fs.existsSync(path.join(ROOT, ...segments));
+}
+
+/**
+ * 在沙箱里执行浏览器端脚本（脚本通过 window.XXX 暴露数据），返回该 window 对象。
+ * 例：loadBrowserScript('data_grammar.js').GRAMMAR_DATA
+ */
+export function loadBrowserScript(name) {
+  const window = {};
+  const context = vm.createContext({ window, console });
+  vm.runInContext(readAsset(name), context, { filename: name });
+  return window;
+}
+
+/** 是否包含中日汉字 */
+export function hasKanji(text) {
+  return /[\u4e00-\u9fff]/.test(String(text));
+}
+
+/** 是否包含日文假名 */
+export function hasKana(text) {
+  return /[\u3040-\u30ff]/.test(String(text));
+}
+
+/** 是否包含替换字符（编码损坏的典型标志） */
+export function hasReplacementChar(text) {
+  return String(text).includes('\uFFFD');
+}

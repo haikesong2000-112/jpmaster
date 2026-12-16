@@ -1,9 +1,9 @@
 /* ============================================================
- *  日本語マスター v1.9 · app.js
- *  首页 / 背单词(SM-2) / 五十音 / 词库中心 / 语法学习 / AI 助手(OpenAI 兼容) / 设置
+ *  语言骚舒者 v2.0 · app.js
+ *  七门语言（日语 / 西班牙语 / 韩语 / 法语 / 德语 / 俄语 / 意大利语）
+ *  首页 / 背单词(SM-2 遗忘曲线) / 字母表(五十音) / 词库中心 / 语法学习 / AI 助手 / 设置
  *  纯前端单页，零第三方依赖；原生能力（语音、HTTP 桥、剪贴板等）通过 window.JpApp 桥接。
- *  依赖的全局数据：window.KANA（data_kana.js）、window.VOCAB_RAW（data_vocab.js）、
- *  window.GRAMMAR_DATA（data_grammar.js）、window.MDRender（md.js）。
+ *  依赖的全局数据：window.COURSES（data_courses.js 汇总各语言 data_*.js）、window.MDRender（md.js）。
  * ============================================================ */
 'use strict';
 
@@ -13,6 +13,31 @@ const $$ = s => Array.from(document.querySelectorAll(s));
 const LSKEY = 'jpmaster.v1';
 const BRIDGE = (typeof window.JpApp !== 'undefined') ? window.JpApp : null;
 const DAY = 86400000;
+const APP_VERSION = (BRIDGE && BRIDGE.getVersion) ? BRIDGE.getVersion() : '2.0';
+
+/* ---------------- 多语言课程注册表 ---------------- */
+const COURSES = Array.isArray(window.COURSES) ? window.COURSES : [];
+const COURSE_MAP = {};
+COURSES.forEach(function(c){ COURSE_MAP[c.id] = c; });
+let activeId = 'ja';
+
+/* 当前语言的运行时数据（由 loadCourseData() 在启动与切换语言时重建） */
+let WORDS = [], WMAP = {}, BASE_WORDS = [];
+let LEVELS = ['N5', 'N4', 'N3', 'N2', 'N1', 'ALL'];
+let LVNAME = { N5: 'N5 入门', N4: 'N4 基础', N3: 'N3 中级', N2: 'N2 上级', N1: 'N1 最高级', ALL: '全部等级' };
+let LV_RANK = { N5: 1, N4: 2, N3: 3, N2: 4, N1: 5 };
+let GRAMMAR = [], GMAP = {}, G_LEVELS = ['N5', 'N4', 'N3', 'N2', 'N1', 'ALL'];
+let LIB_LVS = ['N5', 'N4', 'N3', 'N2', 'N1'];
+let LIB_NAME = { N5: 'JLPT N5', N4: 'JLPT N4', N3: 'JLPT N3', N2: 'JLPT N2', N1: 'JLPT N1' };
+
+function activeCourse(){
+  return COURSE_MAP[activeId] || COURSE_MAP.ja || COURSES[0] || {
+    id: 'ja', name: '日语', native: '日本語', logo: 'あ', tts: 'ja-JP', ttsNet: 'ja', script: 'kana',
+    levels: ['N5', 'N4', 'N3', 'N2', 'N1'], levelNames: {}, levelDesc: 'JLPT N5 → N1',
+    chartName: '五十音', chartTitle: '五十音图', quizTitle: '五十音测验', tabChart: '五十音',
+    greet: {}, sample: 'こんにちは。', sysPrompt: '', chart: { scripts: [] }, vocabRaw: '', grammar: []
+  };
+}
 
 function today(){ const d=new Date(); return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'); }
 function esc(s){ return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;'); }
@@ -23,20 +48,23 @@ function toast(msg, ms){
 function shuffle(a){ for(let i=a.length-1;i>0;i--){ const j=Math.floor(Math.random()*(i+1)); [a[i],a[j]]=[a[j],a[i]]; } return a; }
 function pad(n){ return String(n).padStart(2,'0'); }
 
-/* 语音朗读：默认在线语音（联网下载 mp3），可选系统 TTS / 关闭 */
+/* 语音朗读：默认在线语音（联网下载 mp3），可选系统 TTS / 关闭
+   语言由当前课程决定：在线语音传 ttsNet（ja / es / ko / fr / de / ru / it），系统 TTS 传 BCP-47（如 es-ES） */
 function speak(text){
   const mode = S.set.ttsMode || 'online';
   if(mode === 'off') return;
-  const t = String(text||'').trim();
+  const t = String(text || '').trim();
   if(!t) return;
+  const C = activeCourse();
   if(mode === 'online' && BRIDGE && BRIDGE.speakNet){
-    try{ BRIDGE.speakNet(t, S.set.rate); return; }catch(e){}
+    try{ BRIDGE.speakNet(t, S.set.rate, C.ttsNet || 'ja'); return; }catch(e){}
   }
-  if(BRIDGE && BRIDGE.speak){ try{ BRIDGE.speak(t, 'ja-JP', S.set.rate); return; }catch(e){} }
+  if(BRIDGE && BRIDGE.speak){ try{ BRIDGE.speak(t, C.tts || 'ja-JP', S.set.rate); return; }catch(e){} }
   if(window.speechSynthesis){
     try{
       speechSynthesis.cancel();
-      const u=new SpeechSynthesisUtterance(t); u.lang='ja-JP'; u.rate=S.set.rate;
+      const u = new SpeechSynthesisUtterance(t);
+      u.lang = C.tts || 'ja-JP'; u.rate = S.set.rate;
       speechSynthesis.speak(u);
     }catch(e){}
   }
@@ -47,17 +75,24 @@ function openExternal(url){
 }
 
 /* ---------------- 词库 ---------------- */
-const WORDS = (()=>{
-  const arr=[]; const raw=(window.VOCAB_RAW||'').trim().split('\n');
-  raw.forEach(line=>{
-    const p=line.split('|'); if(p.length<4) return;
-    const w=p[0].trim(), kana=p[1].trim(), mean=p[2].trim(), pos=p[3].trim(), lv=(p[4]||'N3').trim().toUpperCase();
+/* 单词 id：日语沿用 v1.9 的「表記|かな」保证老进度无缝升级；其他语言加语言前缀避免冲突 */
+function wordId(lang, w, kana){ return lang === 'ja' ? (w + '|' + kana) : (lang + ':' + w + '|' + kana); }
+function buildBaseWords(C){
+  const arr = [];
+  const raw = String(C.vocabRaw || '').trim().split(/\r?\n/);
+  raw.forEach(function(line){
+    const p = line.trim().split('|'); if(p.length < 4) return;
+    const w = p[0].trim(), kana = p[1].trim(), mean = p[2].trim(), pos = p[3].trim();
+    const lv = (p[4] || (C.levels && C.levels[0]) || 'N5').trim().toUpperCase();
     if(!w) return;
-    arr.push({ i:arr.length, w, kana, mean, pos, lv, id:w+'|'+kana, zh: /[\u4e00-\u9fa5]/.test(mean) ? mean : '' });
+    arr.push({ i: arr.length, w: w, kana: kana, mean: mean, pos: pos, lv: lv, id: wordId(C.id, w, kana), zh: /[\u4e00-\u9fa5]/.test(mean) ? mean : '' });
   });
   return arr;
-})();
-const WMAP = {}; WORDS.forEach(w=>WMAP[w.id]=w);
+}
+/* 朗读文本：日语读假名（读音），其他语言直接读单词本身 */
+function wordSpeak(w){ if(!w) return ''; return (activeCourse().id === 'ja') ? (w.kana || w.w) : (w.w || w.kana || ''); }
+/* 是否显示「读音」行：日语总是显示假名；其他语言读音与拼写相同时省略重复行 */
+function showKana(w){ if(!w || !w.kana) return false; return activeCourse().script === 'kana' || w.kana !== w.w; }
 
 /* 释义语言：默认中文；英文词库没译过时退回原文 */
 function hasCJK(str){ return /[\u4e00-\u9fa5]/.test(String(str || '')); }
@@ -69,17 +104,8 @@ function defText(w){
 }
 
 /* ---------------- 默认配置 ---------------- */
-const DEF_SYS =
-`你是一位专业的日语教师（具备 JLPT N1 以上水平与中文母语教学经验）。
-请严格遵守：
-1. 解释日语时给出「漢字（かな）·声调/词性·中文释义」，动词标注自他动词与ます形。
-2. 例句要给假名注音并附中文翻译，尽量贴近 JLPT 实际考法。
-3. 用户用中文提问时用中文讲解，日语部分保持地道自然。
-4. 语法讲解给出接续形式、常见搭配、易错点，以及 1-2 个对比辨析。
-5. 学生的错误要直接指出并给出改正方案，不要敷衍。
-6. 版式：可用 Markdown 标题 / 列表 / 表格；公式用 $...$ 或单独一行的 $$...$$；
-   讲结构、流程、对比、时间线时用 Mermaid 代码块（\`\`\`mermaid + flowchart TD / sequenceDiagram / pie）；
-   数据对比可用 \`\`\`chart 代码块（JSON：{"type":"bar|line|pie","title":"","labels":[],"values":[]}）。`;
+/* 日语默认系统提示词由 data_courses.js 提供；其他语言的默认提示词在各自 data_xx.js 的 sysPrompt 中 */
+const DEF_SYS = (COURSE_MAP.ja && COURSE_MAP.ja.sysPrompt) || '你是一位专业的语言教师，请用中文讲解，例句附中文翻译。';
 
 const PROVIDERS = [
   ['openai',      'OpenAI 官方',            'https://api.openai.com/v1'],
@@ -94,26 +120,47 @@ const PROVIDERS = [
   ['custom',      '自定义（OpenAI 兼容）',   '']
 ];
 
-const PROMPT_PRESETS = [
-  ['标准日语老师', DEF_SYS],
-  ['单词精讲', '你是一位日语词汇专家。对用户给出的单词，输出：①表記・かな・声调 ②词性与自他 ③中文释义（分条列出不同义项）④常用搭配 ⑤两个N2级别的例句（带假名与翻译）⑥近义词/反义词辨析 ⑦记忆技巧（词源、联想、汉字音读）。'],
-  ['作文批改', '你是一位严格的日语作文老师。请逐句批改用户的日语作文：先给修改后的完整版本，再逐条列出错误（原文/错误类型/改正/原因），最后给出整体评价与提升建议。'],
-  ['会话陪练', '你是日语母语者，正在和中文学生做日常会话练习。每次只用日语回复 1-3 句（附中文翻译），并主动提出一个追问让学生继续说下去；如果学生有语法错误，用「✏️」开头简短纠正。'],
-  ['翻译助手', '你是中日专业翻译。用户给出中文或日文句子时，给出：①自然译文 ②直译版本 ③语法与词汇注释 ④如果有歧义，指出不同理解方式。'],
-  ['出题机', '你是 JLPT 命题老师。请按用户要求的等级与题型（语法/词汇/汉字/阅读/听力原文）出题，每题四个选项，先不给答案；用户回答后再逐题讲解。']
-];
+/* 提示词预设：按当前学习语言动态生成（名称与内容随语言变化） */
+function promptPresets(C){
+  C = C || activeCourse();
+  const L = C.name, mid = C.levels[2] || C.levels[C.levels.length - 1] || '';
+  return [
+    ['标准' + L + '老师', C.sysPrompt || DEF_SYS],
+    ['单词精讲', '你是一位' + L + '词汇专家。对用户给出的单词，输出：①拼写与读音 ②词性与用法（名词标注性数或性，动词标注变位或体）③中文释义（分条列出不同义项）④常用搭配 ⑤两个 ' + mid + ' 级别的例句（附中文翻译）⑥近义词/反义词辨析 ⑦记忆技巧（词源、联想、构词）。'],
+    ['作文批改', '你是一位严格的' + L + '作文老师。请逐句批改用户的' + L + '作文：先给修改后的完整版本，再逐条列出错误（原文/错误类型/改正/原因），最后给出整体评价与提升建议。'],
+    ['会话陪练', '你是' + L + '母语者，正在和中文学生做日常会话练习。每次只用' + L + '回复 1-3 句（附中文翻译），并主动提出一个追问让学生继续说下去；如果学生有语法错误，用「✏️」开头简短纠正。'],
+    ['翻译助手', '你是专业的中' + L + '翻译。用户给出中文或' + L + '句子时，给出：①自然译文 ②直译版本 ③语法与词汇注释 ④如果有歧义，指出不同理解方式。'],
+    ['出题机', '你是' + L + '考试命题老师。请按用户要求的等级与题型（语法/词汇/阅读）出题，每题四个选项，先不给答案；用户回答后再逐题讲解。']
+  ];
+}
+function isDefaultSys(s){
+  if(!s) return true;
+  if(s === DEF_SYS) return true;
+  return COURSES.some(function(c){ return c.sysPrompt && c.sysPrompt === s; });
+}
+/* 实际使用的系统提示词：用户自定义优先；否则用当前课程的默认提示词 */
+function aiSys(){
+  const a = (S && S.set && S.set.ai) || {};
+  return (a.sys && !isDefaultSys(a.sys)) ? a.sys : (activeCourse().sysPrompt || DEF_SYS);
+}
+
+const DEFAULT_AI = {
+  provider: 'openai', base: 'https://api.openai.com/v1', key: '', model: '', models: [],
+  effort: 'medium', maxTok: 'unlimited', temp: 0.7, stream: true, sys: DEF_SYS
+};
 
 const DEFAULT_STATE = {
   ver: 2,
   set: {
-    level:'N5', goal:20, theme:'dark', ttsMode:'online', rate:0.9, defLang:'zh', jlptDate:'', jlptLv:'N5',
-    ai:{ provider:'openai', base:'https://api.openai.com/v1', key:'', model:'', models:[],
-         effort:'medium', maxTok:'unlimited', temp:0.7, stream:true, sys:DEF_SYS }
+    lang: 'ja',
+    level: 'N5', goal: 20, theme: 'dark', ttsMode: 'online', rate: 0.9, defLang: 'zh', jlptDate: '', jlptLv: 'N5',
+    ai: JSON.parse(JSON.stringify(DEFAULT_AI))
   },
-  rec:{}, days:{}, streak:0, lastDay:'', kana:{}, chat:[], fav:{}, lastProof:null,
-  libs:{},        // 联网下载 / AI 生成的词库  { id: { name, lv, at, rows:[[w,kana,mean,pos]] } }
-  aic:{},         // AI 例句/助记缓存  { wordId: 'markdown' }
-  grammar:{ rec:{} }   // 语法学习进度  { rec: { grammarId: {seen,state,reps,right,wrong,fav,last} } }
+  langLv: {},      // 各语言上次选中的等级 { es: 'A2', ... }
+  rec: {}, days: {}, streak: 0, lastDay: '', kana: {}, chat: [], fav: {}, lastProof: null,
+  libs: {},        // 联网下载 / AI 生成的词库  { id: { name, lv, lang, at, rows:[[w,kana,mean,pos]] } }
+  aic: {},         // AI 例句/助记缓存  { wordId: 'markdown' }
+  grammar: { rec: {} }   // 语法学习进度  { rec: { grammarId: {seen,state,reps,right,wrong,fav,last} } }
 };
 let S = JSON.parse(JSON.stringify(DEFAULT_STATE));
 
@@ -123,10 +170,12 @@ function mergeState(o){
   const d = JSON.parse(JSON.stringify(DEFAULT_STATE));
   S = Object.assign(d, o);
   S.set = Object.assign({}, JSON.parse(JSON.stringify(DEFAULT_STATE.set)), o.set || {});
-  S.set.ai = Object.assign({}, JSON.parse(JSON.stringify(DEFAULT_STATE.set.ai)), (o.set || {}).ai || {});
+  S.set.ai = Object.assign({}, JSON.parse(JSON.stringify(DEFAULT_AI)), (o.set || {}).ai || {});
   if(legacyTts !== undefined && !S.set.ttsMode) S.set.ttsMode = legacyTts ? 'system' : 'off';
   delete S.set.tts;
   if(!S.set.ttsMode) S.set.ttsMode = 'online';
+  if(!S.set.lang || !COURSE_MAP[S.set.lang]) S.set.lang = 'ja';
+  if(!S.langLv || typeof S.langLv !== 'object' || Array.isArray(S.langLv)) S.langLv = {};
   ['rec','days','kana','fav','aic','libs'].forEach(function(k){
     if(!S[k] || typeof S[k] !== 'object' || Array.isArray(S[k])) S[k] = {};
   });
@@ -234,8 +283,7 @@ window.__handleBack = function(){
 /* ============================================================
  *  首页
  * ============================================================ */
-const LEVELS = ['N5','N4','N3','N2','N1','ALL'];
-const LVNAME = {N5:'N5 入门',N4:'N4 基础',N3:'N3 中级',N2:'N2 上级',N1:'N1 最高级',ALL:'全部等级'};
+/* LEVELS / LVNAME 现由 loadCourseData() 按当前课程动态生成（见文件顶部声明） */
 
 /* ============================================================
  *  JLPT 考试倒计时
@@ -281,10 +329,14 @@ function fmtDateCn(d){
   const w = ['日','一','二','三','四','五','六'][d.getDay()];
   return d.getFullYear() + ' 年 ' + (d.getMonth()+1) + ' 月 ' + d.getDate() + ' 日（周' + w + '）';
 }
-function jlptLevel(){ return S.set.jlptLv || S.set.level || 'N5'; }
+function jlptLevel(){ const lv = S.set.jlptLv || S.set.level || 'N5'; return JLPT_LV.includes(lv) ? lv : 'N5'; }
 
 function renderJlpt(){
   const card = $('#jlptCard'); if(!card) return;
+  const C = activeCourse();
+  /* 只有带考试配置的课程（如日语 JLPT）显示倒计时卡 */
+  if(!C.exam){ card.style.display = 'none'; return; }
+  card.style.display = '';
   const info = jlptInfo();
   const lv = jlptLevel();
   $('#jlptDays').textContent = info.days;
@@ -344,9 +396,11 @@ function refreshHome(){
   $('#aboutCount').textContent = WORDS.length;
   renderJlpt();
 
+  const C = activeCourse();
   const h = new Date().getHours();
-  $('#greet').textContent = h<5?'こんばんは（深夜了）': h<11?'おはよう ございます': h<18?'こんにちは':'こんばんは';
-  $('#subTitle').textContent = `${LVNAME[S.set.level]} · 词库 ${WORDS.length} 词`;
+  const g = C.greet || {};
+  $('#greet').textContent = h<5 ? (g.late || '夜深了，注意休息') : h<11 ? (g.morning || '早上好') : h<18 ? (g.day || '你好') : (g.evening || '晚上好');
+  $('#subTitle').textContent = `${C.name} · ${LVNAME[S.set.level]} · 词库 ${WORDS.length} 词`;
 
   const tips = [];
   tips.push(due>0 ? `📌 当前等级有 <b>${due}</b> 个单词到期待复习，先清复习再学新词效率最高。`
@@ -445,7 +499,7 @@ function renderVocab(){
 
 /* ---------- 词库列表：搜索 + 排序 + 单词本筛选 + 点击看详情 ---------- */
 let WL_FILTER_FAV = false;
-const LV_RANK = { N5:1, N4:2, N3:3, N2:4, N1:5 };
+/* LV_RANK 现由 loadCourseData() 按当前课程等级动态生成 */
 const FQ_RANK = { '高':0, '中':1, '低':2 };
 
 function isFav(id){ return !!(S.fav && S.fav[id]); }
@@ -507,7 +561,7 @@ function renderWordList(){
     return '<div class="word-item" data-id="' + esc(w.id) + '">'
       + '<span class="wi-l">' + esc(w.lv) + '</span>'
       + '<div class="wi-main"><div class="wi-w">' + esc(w.w) + ' ' + mark + (isFav(w.id) ? ' <span class="wi-fav">★</span>' : '') + '</div>'
-      + '<div class="wi-k">' + esc(w.kana) + (w.ac ? (' ' + esc(w.ac)) : '') + ' · ' + esc(w.pos) + (w.ex ? ' · 有例句' : '') + '</div></div>'
+      + '<div class="wi-k">' + (showKana(w) ? esc(w.kana) + (w.ac ? (' ' + esc(w.ac)) : '') + ' · ' : '') + esc(w.pos) + (w.ex ? ' · 有例句' : '') + '</div></div>'
       + '<div class="wi-m">' + esc(defText(w)) + '</div></div>';
   }).join('') || '<div class="empty">没有匹配的词</div>';
   box.querySelectorAll('.word-item').forEach(function(el2){
@@ -522,13 +576,17 @@ if($('#wordFavOnly')) $('#wordFavOnly').onclick = function(){ WL_FILTER_FAV = !W
  *  单词详情（参考有道词典）：发音 / 释义 / 例句 / 收藏 / AI 对话框
  * ============================================================ */
 let WS = { id:null, ai:'', busy:false };
-const WS_ASKS = [
-  '这个词怎么用？给我 3 个例句',
-  '和它的近义词怎么区分？',
-  '怎么快速记住这个词？',
-  '它常见的搭配 / 固定用法有哪些？',
-  '这个词的声调怎么读？有什么规律？'
-];
+/* 单词详情页 AI 快捷提问：第 5 条随语言变化（声调 / 发音 / 重音等） */
+function wordAsks(){
+  const C = activeCourse();
+  return [
+    '这个词怎么用？给我 3 个例句',
+    '和它的近义词怎么区分？',
+    '怎么快速记住这个词？',
+    '它常见的搭配 / 固定用法有哪些？',
+    C.soundAsk || '这个词怎么读？发音和重音有什么要注意的？'
+  ];
+}
 
 function openWordSheet(id){
   const w = WMAP[id]; if(!w) return;
@@ -537,7 +595,7 @@ function openWordSheet(id){
   if(sh) sh.classList.remove('hidden');
   document.body.classList.add('sheet-open');
   renderWordSheet();
-  speak(w.kana || w.w);
+  speak(wordSpeak(w));
 }
 function closeWordSheet(){
   const sh = $('#wordSheet'); if(sh) sh.classList.add('hidden');
@@ -545,7 +603,7 @@ function closeWordSheet(){
   WS.id = null;
   renderWordList();
 }
-function wsSay(){ const w = WMAP[WS.id]; if(w) speak(w.kana || w.w); }
+function wsSay(){ const w = WMAP[WS.id]; if(w) speak(wordSpeak(w)); }
 
 function renderWordSheet(){
   const w = WMAP[WS.id]; if(!w) return;
@@ -564,7 +622,8 @@ function renderWordSheet(){
   let h = '';
   h += '<div class="ws-word-row"><div>'
     + '<div class="ws-word">' + esc(w.w) + (w.ac ? '<span class="ws-ac">' + esc(w.ac) + '</span>' : '') + '</div>'
-    + '<div class="ws-kana">' + esc(w.kana) + '</div></div>'
+    + (showKana(w) ? '<div class="ws-kana">' + esc(w.kana) + '</div>' : '')
+    + '</div>'
     + '<button class="ws-say" id="wsSay" title="发音">🔊</button></div>';
   h += '<div class="ws-tags">'
     + '<span class="pill lv">' + esc(w.lv) + '</span>'
@@ -597,9 +656,10 @@ function renderWordSheet(){
 
   const chips = $('#wsAskChips');
   if(chips){
-    chips.innerHTML = WS_ASKS.map(function(q, i){ return '<button data-i="' + i + '">' + esc(q) + '</button>'; }).join('');
+    const asks = wordAsks();
+    chips.innerHTML = asks.map(function(q, i){ return '<button data-i="' + i + '">' + esc(q) + '</button>'; }).join('');
     chips.querySelectorAll('button').forEach(function(b){
-      b.onclick = function(){ wsAsk(WS_ASKS[+b.dataset.i]); };
+      b.onclick = function(){ wsAsk(asks[+b.dataset.i]); };
     });
   }
   const out = $('#wsAskOut'); if(out) out.innerHTML = '';
@@ -611,11 +671,10 @@ async function wsAI(){
   if(!a.model || (!a.key && !/localhost|127\.0\.0\.1/.test(a.base || ''))){ toast('请先到「AI」页配置模型和 API Key'); return; }
   if(WS.busy) return; WS.busy = true;
   const out = $('#wsAIOut'); if(out) out.innerHTML = '<span class="spin"></span> AI 正在写例句…';
-  const prompt = '请为日语单词「' + w.w + '」（' + w.kana + '，' + (w.zh || w.mean) + '）做学习卡片，等级 ' + w.lv + '，词性 ' + w.pos + '。'
-    + '用 Markdown 输出下面三块，简洁不啰嗦：\n### 例句\n两个自然例句，每句用「汉字(かな)」标注读音，句末括号里写中文翻译，难度贴合 ' + w.lv + '。\n'
-    + '### 助记\n一句话联想 / 词根 / 谐音记忆法。\n### 搭配\n3 个常用搭配，各附中文。';
+  const C = activeCourse();
+  const prompt = wordCardPrompt(w, C);
   try{
-    const txt = await callAI([{ role:'system', content: (a.sys || DEF_SYS) }, { role:'user', content: prompt }], { stream:false });
+    const txt = await callAI([{ role:'system', content: aiSys() }, { role:'user', content: prompt }], { stream:false });
     S.aic[w.id] = txt; WS.ai = txt;
     const keys = Object.keys(S.aic); if(keys.length > 400) delete S.aic[keys[0]];
     saveState();
@@ -626,18 +685,31 @@ async function wsAI(){
   WS.busy = false;
 }
 
+/* 生成「单词学习卡片」提示词：日语 / 韩语 / 俄语 / 拉丁语系共用，自动带上当前语言要求 */
+function wordCardPrompt(w, C){
+  const parts = [w.w];
+  if(showKana(w)) parts.push(w.kana);
+  parts.push(w.zh || w.mean);
+  if(w.mean && w.zh && w.mean !== w.zh) parts.push(w.mean);
+  return '请为' + C.name + '单词「' + parts.join('，') + '」做学习卡片，等级 ' + w.lv + (w.pos ? '，词性 ' + w.pos : '') + '。'
+    + '按下面的 Markdown 结构输出，简洁不啰嗦：\n'
+    + '### 例句\n两个自然例句，' + (C.exHint || '每句附中文翻译，') + '难度贴合 ' + w.lv + '。\n'
+    + '### 助记\n一句话联想 / 词根 / 谐音记忆法。\n'
+    + '### 搭配\n3 个常用搭配，各附中文。';
+}
+
 async function wsAsk(q){
   const w = WMAP[WS.id]; if(!w) return;
   const a = aiCfg();
   if(!a.model || (!a.key && !/localhost|127\.0\.0\.1/.test(a.base || ''))){ toast('请先到「AI」页配置模型和 API Key'); return; }
   const out = $('#wsAskOut'); if(!out) return;
   out.innerHTML = '<span class="spin"></span> AI 正在回答…';
-  const ctx = '【单词】' + w.w + '（' + w.kana + '） ' + (w.zh || w.mean) + ' · ' + w.pos + ' · ' + w.lv
+  const ctx = '【单词】' + w.w + (showKana(w) ? '（' + w.kana + '）' : '') + ' ' + (w.zh || w.mean) + ' · ' + w.pos + ' · ' + w.lv
     + (w.ac ? (' · 声调 ' + w.ac) : '')
     + (w.ex ? ('\n【例句】' + w.ex + (w.ez ? ('（' + w.ez + '）') : '')) : '')
     + '\n【我的问题】' + q;
   try{
-    const txt = await callAI([{ role:'system', content: (a.sys || DEF_SYS) }, { role:'user', content: ctx }], { stream:false });
+    const txt = await callAI([{ role:'system', content: aiSys() }, { role:'user', content: ctx }], { stream:false });
     out.innerHTML = mdToHtml(txt);
   }catch(e){
     out.innerHTML = '<span style="color:var(--bad)">失败：' + esc(e.message) + '</span>';
@@ -698,13 +770,9 @@ async function aiWordExtra(w){
   STUDY.aiLoading = true;
   const box = $('#stAi');
   if(box) box.innerHTML = '<span class="spin"></span> AI 正在想例句…';
-  const prompt = '请为日语单词「' + w.w + '」（' + w.kana + '，' + (w.zh || w.mean) + (w.mean && w.zh && w.mean !== w.zh ? (' / ' + w.mean) : '') + '）做学习卡片，等级 ' + w.lv + '。'
-    + '按下面的 Markdown 结构输出，简洁不啰嗦：\n'
-    + '### 例句\n两个自然例句，每句用「汉字(かな)」标注读音，句末用括号写中文翻译，难度贴合 ' + w.lv + '。\n'
-    + '### 助记\n一句话联想 / 词根 / 谐音记忆法。\n'
-    + '### 搭配\n3 个常用搭配，各附中文。';
+  const prompt = wordCardPrompt(w, activeCourse());
   try{
-    const txt = await callAI([{ role:'system', content: (a.sys || DEF_SYS) }, { role:'user', content: prompt }], { stream:false });
+    const txt = await callAI([{ role:'system', content: aiSys() }, { role:'user', content: prompt }], { stream:false });
     const still = STUDY.on && STUDY.queue[STUDY.idx] && STUDY.queue[STUDY.idx].id === w.id;
     S.aic[w.id] = txt;
     const keys = Object.keys(S.aic);
@@ -797,6 +865,8 @@ function renderStudy(){
   const w = STUDY.queue[STUDY.idx];
   const r = S.rec[w.id] || {};
   const hue = hueOf(w.w);
+  const C = activeCourse();
+  const speakWord = function(){ speak(wordSpeak(w)); };
 
   if(MODE === 'new' || MODE === 'review'){
     const cached = S.aic[w.id] || '';
@@ -806,7 +876,7 @@ function renderStudy(){
       + '<div class="st-toprow"><span class="st-tag">' + esc(w.lv) + ' · ' + esc(w.pos) + '</span>'
       + '<span class="st-tag dim">' + (r.t ? ('第 ' + (r.reps || 1) + ' 次') : '新词') + '</span></div>'
       + '<div class="st-word">' + esc(w.w) + '</div>'
-      + '<div class="st-kana">' + esc(w.kana) + '</div>'
+      + (showKana(w) ? '<div class="st-kana">' + esc(w.kana) + '</div>' : '')
       + '<button class="st-speak" id="stSpeak">🔊</button>'
       + '<div class="st-reveal' + (STUDY.revealed ? ' on' : '') + '">'
       + '<div class="st-mean">' + esc(defText(w)) + '</div>'
@@ -815,16 +885,16 @@ function renderStudy(){
       + '<div class="st-ai md" id="stAi">' + aiHtml + '</div></div>'
       + (STUDY.revealed ? '' : '<div class="st-hint">轻点卡片显示释义</div>');
     body.querySelector('.st-card').onclick = function(){
-      if(!STUDY.revealed){ STUDY.revealed = true; speak(w.kana || w.w); renderStudy(); }
+      if(!STUDY.revealed){ STUDY.revealed = true; speakWord(); renderStudy(); }
     };
     const sp = $('#stSpeak');
-    if(sp) sp.onclick = function(ev){ ev.stopPropagation(); speak(w.kana || w.w); };
+    if(sp) sp.onclick = function(ev){ ev.stopPropagation(); speakWord(); };
     const aiBtn = $('#stAI');
     if(aiBtn) aiBtn.onclick = function(ev){ ev.stopPropagation(); aiWordExtra(w); };
 
     if(!STUDY.revealed){
       acts.innerHTML = '<button class="btn ghost" id="stReveal">显示释义</button><button class="btn" id="stAI2">🤖 AI 例句</button>';
-      $('#stReveal').onclick = function(){ STUDY.revealed = true; speak(w.kana || w.w); renderStudy(); };
+      $('#stReveal').onclick = function(){ STUDY.revealed = true; speakWord(); renderStudy(); };
       $('#stAI2').onclick = function(){ STUDY.revealed = true; renderStudy(); aiWordExtra(w); };
     } else {
       acts.innerHTML = '<button class="gbtn g0" data-g="0"><b>不认识</b><small>10 分钟后再见</small></button>'
@@ -861,7 +931,7 @@ function renderStudy(){
     const isW2M = STUDY.qdir === 'w2m';
     const ansText = isW2M ? defText(w) : w.w;
     const needTr = isW2M && !hasCJK(ansText);      // 释义还是英文（没译过）
-    const dirLabel = isW2M ? (hasCJK(ansText) ? '选中文释义' : '选释义(未译)') : '选出日语词';
+    const dirLabel = isW2M ? (hasCJK(ansText) ? '选中文释义' : '选释义(未译)') : ('选出' + C.name + '词');
     const qText = isW2M
       ? '<div class="st-word">' + esc(w.w) + '</div><div class="st-kana">' + esc(w.kana) + '</div>'
       : '<div class="st-mean" style="font-size:26px;margin-top:18px">' + esc(defText(w)) + '</div><button class="st-speak" id="stSpeak">🔊</button>';
@@ -874,7 +944,7 @@ function renderStudy(){
     acts.innerHTML = '<div class="st-opts">' + STUDY.opts.map(function(o){
       return '<button class="st-opt" data-v="' + esc(o) + '">' + esc(o) + '</button>';
     }).join('') + '</div>';
-    const spq = $('#stSpeak'); if(spq) spq.onclick = function(){ speak(w.kana || w.w); };
+    const spq = $('#stSpeak'); if(spq) spq.onclick = function(){ speakWord(); };
     const trBtn = $('#stTr');
     if(trBtn) trBtn.onclick = function(ev){
       ev.stopPropagation();
@@ -894,32 +964,33 @@ function renderStudy(){
         gradeWord(w.id, ok ? 2 : 0);
         bump('r', 1);
         if(ok) STUDY.right++; else STUDY.wrong++;
-        speak(w.kana || w.w);
+        speakWord();
         setTimeout(function(){ STUDY.idx++; STUDY.opts = null; STUDY.picked = null; STUDY.ai = ''; renderStudy(); }, ok ? 620 : 1300);
       };
     });
     return;
   }
 
-  /* 拼写模式 */
+  /* 拼写模式：日语写假名读音；其他语言按课程设定写拼写 / 罗马音 / 重音形式 */
+  const ansText = w.kana || w.w;
   body.innerHTML = '<div class="st-card" style="--h:' + hue + '">'
     + '<div class="st-toprow"><span class="st-tag">' + esc(w.lv) + ' · ' + esc(w.pos) + '</span>'
-    + '<span class="st-tag dim">写出读音</span></div>'
+    + '<span class="st-tag dim">' + esc(C.typingHint || '写出拼写') + '</span></div>'
     + '<div class="st-mean" style="font-size:24px;margin-top:16px">' + esc(defText(w)) + '</div>'
     + '<div class="st-word small">' + esc(w.w) + '</div>'
-    + '<div class="st-kana">' + esc((w.kana || '')[0] || '') + '… 共 ' + (w.kana || '').length + ' 个假名</div>'
-    + '<input id="stInput" class="st-input" placeholder="ここに入力" autocomplete="off"></div>';
+    + '<div class="st-kana">' + esc((ansText || '')[0] || '') + '… 共 ' + (ansText || '').length + ' 个' + esc(C.typingUnit || '字符') + '</div>'
+    + '<input id="stInput" class="st-input" placeholder="' + esc(C.typingPlaceholder || '输入…') + '" autocomplete="off"></div>';
   acts.innerHTML = '<button class="btn ghost" id="stSkip">不会，看答案</button><button class="btn" id="stCheck">检查</button>';
   const inp = $('#stInput');
   const finishTyping = function(ok){
-    if(!ok) toast('答案是「' + w.kana + '」'); else toast('✅ 正确');
-    speak(w.kana);
+    if(!ok) toast('答案是「' + ansText + '」'); else toast('✅ 正确');
+    speakWord();
     gradeWord(w.id, ok ? 2 : 0);
     bump('r', 1);
     if(ok) STUDY.right++; else STUDY.wrong++;
     setTimeout(function(){ STUDY.idx++; renderStudy(); }, ok ? 520 : 1100);
   };
-  $('#stCheck').onclick = function(){ const v = (inp.value || '').trim(); if(!v) return; finishTyping(v === w.kana); };
+  $('#stCheck').onclick = function(){ const v = (inp.value || '').trim(); if(!v) return; finishTyping(v === ansText); };
   $('#stSkip').onclick = function(){ finishTyping(false); };
   try{ inp.focus(); }catch(e){}
   inp.onkeydown = function(e){ if(e.key === 'Enter') $('#stCheck').click(); };
@@ -928,47 +999,86 @@ function renderStudy(){
 if($('#stClose')) $('#stClose').onclick = closeStudy;
 
 /* ============================================================
- *  五十音
+ *  字母表 / 五十音（按当前课程动态渲染）
+ *  日语：平假名 / 片假名 × 清音 / 浊音 / 拗音
+ *  其他语言：课程自定义的字母 / 谚文 / 西里尔字母表与读音
  * ============================================================ */
-let KSCRIPT = 'hira', KCAT = 'base';
-let KQ = { q:null, ans:'', right:0, total:0, pool:[] };
+let KSCRIPT = null, KCAT = null;
+let KQ = { q:null, ans:'', opts:[], right:0, total:0, pool:[] };
 
-$$('#kanaScriptSeg button').forEach(b=> b.onclick = ()=>{
-  KSCRIPT = b.dataset.script;
-  $$('#kanaScriptSeg button').forEach(x=>x.classList.toggle('on', x===b));
-  renderKana();
-});
-$$('#kanaCatSeg button').forEach(b=> b.onclick = ()=>{
-  KCAT = b.dataset.cat;
-  $$('#kanaCatSeg button').forEach(x=>x.classList.toggle('on', x===b));
-  renderKana();
-});
-
-function kanaRows(){
-  const K = window.KANA;
-  if(KCAT==='base') return KSCRIPT==='hira' ? K.hira : K.kata;
-  if(KCAT==='daku') return KSCRIPT==='hira' ? K.dakuHira : K.dakuKata;
-  return KSCRIPT==='hira' ? K.youonHira : K.youonKata;
+function chartScripts(){ const C = activeCourse(); return (C.chart && C.chart.scripts) || []; }
+function curScript(){
+  const ss = chartScripts();
+  return ss.find(function(s){ return s.id === KSCRIPT; }) || ss[0] || { id:'', name:'', cats:[] };
 }
+function curCat(){
+  const cats = curScript().cats || [];
+  return cats.find(function(c){ return c.id === KCAT; }) || cats[0] || { id:'', name:'', rows:[] };
+}
+function kanaRows(){ return curCat().rows || []; }
+/* 字母表进度键：日语沿用单字符 key（兼容 v1.9 存档），其他语言加语言前缀 */
+function kanaKey(k){ return activeId === 'ja' ? k : (activeId + ':' + k); }
 function kanaPool(){
-  const out=[]; kanaRows().forEach(r=> r.k.forEach((k,i)=>{ if(k) out.push({k, y:r.y[i]}); })); return out;
+  const out = [];
+  kanaRows().forEach(function(r){
+    (r.k || []).forEach(function(k, i){ if(k) out.push({ k:k, y:(r.y || [])[i] || '' }); });
+  });
+  return out;
+}
+
+function renderKanaControls(){
+  const ss = chartScripts();
+  if(!ss.find(function(s){ return s.id === KSCRIPT; })) KSCRIPT = ss[0] ? ss[0].id : null;
+  const seg = $('#kanaScriptSeg');
+  if(seg){
+    seg.innerHTML = ss.map(function(s){
+      return '<button data-script="' + esc(s.id) + '" class="' + (s.id === KSCRIPT ? 'on' : '') + '">' + esc(s.name) + '</button>';
+    }).join('');
+    seg.querySelectorAll('button').forEach(function(b){
+      b.onclick = function(){ KSCRIPT = b.dataset.script; KCAT = null; renderKana(); };
+    });
+  }
+  const cats = curScript().cats || [];
+  if(!cats.find(function(c){ return c.id === KCAT; })) KCAT = cats[0] ? cats[0].id : null;
+  const cseg = $('#kanaCatSeg');
+  if(cseg){
+    cseg.classList.toggle('hidden', cats.length <= 1);
+    cseg.innerHTML = cats.map(function(c){
+      return '<button data-cat="' + esc(c.id) + '" class="' + (c.id === KCAT ? 'on' : '') + '">' + esc(c.name) + '</button>';
+    }).join('');
+    cseg.querySelectorAll('button').forEach(function(b){
+      b.onclick = function(){ KCAT = b.dataset.cat; renderKana(); };
+    });
+  }
 }
 
 function renderKana(){
+  renderKanaControls();
+  const C = activeCourse();
   const rows = kanaRows();
-  $('#kanaGrid').innerHTML = rows.map(r=>{
-    const cells = r.k.map((k,i)=>{
-      if(!k) return `<div class="kana-cell blank"><b>·</b><small>&nbsp;</small></div>`;
-      return `<div class="kana-cell" data-k="${esc(k)}" data-y="${esc(r.y[i])}"><b>${esc(k)}</b><small>${esc(r.y[i])}</small></div>`;
+  const grid = $('#kanaGrid'); if(!grid) return;
+  const title = $('#kanaTitle'); if(title) title.textContent = C.chartTitle || C.chartName || '字母表';
+  const qtitle = $('#kanaQuizTitle'); if(qtitle) qtitle.textContent = C.quizTitle || '字母测验';
+  /* 每行列数按本段最大列数自适应（日语 5 列，俄语 6 列等） */
+  const cols = Math.max.apply(null, [1].concat(rows.map(function(r){ return (r.k || []).length; })));
+  grid.innerHTML = rows.map(function(r){
+    const kArr = r.k || [], yArr = r.y || [];
+    const cells = kArr.map(function(k, i){
+      const y = yArr[i] || '';
+      if(!k) return '<div class="kana-cell blank"><b>·</b><small>&nbsp;</small></div>';
+      return '<div class="kana-cell" data-k="' + esc(k) + '" data-y="' + esc(y) + '"><b>' + esc(k) + '</b><small>' + esc(y) + '</small></div>';
     }).join('');
-    return `<div class="kana-row"><div class="kr-label">${esc(r.r)}</div>${cells}</div>`;
+    return '<div class="kana-row" style="grid-template-columns:34px repeat(' + cols + ',1fr)"><div class="kr-label">' + esc(r.r) + '</div>' + cells + '</div>';
   }).join('');
-  $$('#kanaGrid .kana-cell[data-k]').forEach(el=> el.onclick = ()=>{
-    el.classList.add('hot');
-    speak(el.dataset.k);
-    const st = S.kana[el.dataset.k] || (S.kana[el.dataset.k]={r:0,w:0});
-    st.r++; saveState();
-    toast(el.dataset.k + ' → ' + el.dataset.y);
+  $$('#kanaGrid .kana-cell[data-k]').forEach(function(el){
+    el.onclick = function(){
+      el.classList.add('hot');
+      speak(el.dataset.k);
+      const key = kanaKey(el.dataset.k);
+      const st = S.kana[key] || (S.kana[key] = { r:0, w:0 });
+      st.r++; saveState();
+      toast(el.dataset.k + ' → ' + el.dataset.y);
+    };
   });
 }
 
@@ -995,7 +1105,7 @@ function kqNew(){
     if(ok){ KQ.right++; b.classList.add('on'); toast('✅ 正确'); }
     else{ toast('❌ 正确答案：'+KQ.ans); b.style.borderColor='var(--bad)'; b.style.color='var(--bad)';
           box.querySelectorAll('button').forEach(x=>{ if(x.dataset.v===KQ.ans) x.classList.add('on'); }); }
-    const st = S.kana[KQ.q.k] || (S.kana[KQ.q.k]={r:0,w:0});
+    const st = S.kana[kanaKey(KQ.q.k)] || (S.kana[kanaKey(KQ.q.k)] = {r:0, w:0});
     if(ok) st.r++; else st.w++;
     saveState(); bump('k',1);
     $('#kqStat').textContent = `已答 ${KQ.total} 题 · 正确率 ${Math.round(KQ.right/KQ.total*100)}%`;
@@ -1007,25 +1117,34 @@ $('#kqStart').onclick = ()=>{ KQ.right=0; KQ.total=0; $('#kqStat').textContent='
 $('#kqSpeak').onclick = ()=>{ if(KQ.q) speak(KQ.q.k); };
 
 /* ============================================================
- *  语法学习模块（离线 JLPT N5→N1）
+ *  语法学习模块（离线，按当前课程加载）
  *  浏览 / 搜索 / 收藏 / 卡片学习 / 语法测验 / AI 讲解
  * ============================================================ */
-const GRAMMAR = (function(){
-  const raw = Array.isArray(window.GRAMMAR_DATA) ? window.GRAMMAR_DATA : [];
+/* 语法 id：日语沿用 v1.9 的 g-n5-1 形式以保留进度；其他语言为 g-<lang>-<lv>-<n> */
+function buildGrammar(C){
+  const raw = Array.isArray(C.grammar) ? C.grammar : [];
   const seq = {};
   return raw.map(function(x, i){
-    const lv = String(x.lv || 'N5').toUpperCase();
+    const lv = String(x.lv || (C.levels && C.levels[0]) || 'N5').toUpperCase();
     seq[lv] = (seq[lv] || 0) + 1;
+    const id = x.id || (C.id === 'ja' ? ('g-' + lv.toLowerCase() + '-' + seq[lv]) : ('g-' + C.id + '-' + lv.toLowerCase() + '-' + seq[lv]));
     return {
-      id: x.id || ('g-' + lv.toLowerCase() + '-' + seq[lv]),
+      id: id,
       i: i, lv: lv,
       g: x.g || '', mean: x.mean || '', conn: x.conn || '', note: x.note || '',
       ex: Array.isArray(x.ex) ? x.ex : []
     };
   });
-})();
-const GMAP = {}; GRAMMAR.forEach(function(x){ GMAP[x.id] = x; });
-const G_LEVELS = ['N5','N4','N3','N2','N1','ALL'];
+}
+function rebuildGrammar(){
+  const C = activeCourse();
+  GRAMMAR = buildGrammar(C);
+  Object.keys(GMAP).forEach(function(k){ delete GMAP[k]; });
+  GRAMMAR.forEach(function(x){ GMAP[x.id] = x; });
+  G_LEVELS = (C.levels || []).concat(['ALL']);
+}
+/* 语法「接续」标签：日语叫接续，其他语言叫用法 / 结构 */
+function connLabel(){ return activeCourse().id === 'ja' ? '接续' : '结构 / 用法'; }
 const G_FILTER_NAMES = { all:'全部', fav:'⭐ 收藏', todo:'未掌握', weak:'易错' };
 let G_LV = 'N5';
 let G_FILTER = 'all';
@@ -1127,7 +1246,7 @@ function renderGrammar(){
       + '<div class="g-main">'
       + '<div class="g-row-top"><span class="g-pattern-sm">' + esc(x.g) + '</span>' + gBadge(r) + '</div>'
       + '<div class="g-mean-sm">' + esc(x.mean) + '</div>'
-      + '<div class="g-conn-sm">接续：' + esc(x.conn) + '</div>'
+      + '<div class="g-conn-sm">' + connLabel() + '：' + esc(x.conn) + '</div>'
       + '</div>'
       + '<button class="g-star' + (r.fav ? ' on' : '') + '" data-gfav="' + esc(x.id) + '" aria-label="收藏">' + (r.fav ? '★' : '☆') + '</button>'
       + '</div>';
@@ -1164,7 +1283,7 @@ function renderGrammarSheet(){
   h += '<div class="ws-tags"><span class="pill lv">' + esc(x.lv) + ' 语法</span>' + gBadge(r)
     + (r.seen ? '<span class="pill">学习 ' + (r.seen || 0) + ' 次</span>' : '') + '</div>';
   h += '<div class="ws-sec"><div class="ws-sec-t">释义</div><div class="ws-mean">' + esc(x.mean) + '</div></div>';
-  h += '<div class="ws-sec"><div class="ws-sec-t">接续</div><div class="g-conn">' + esc(x.conn) + '</div></div>';
+  h += '<div class="ws-sec"><div class="ws-sec-t">' + connLabel() + '</div><div class="g-conn">' + esc(x.conn) + '</div></div>';
   h += '<div class="ws-sec"><div class="ws-sec-t">说明 / 易错点</div><div class="g-note">' + esc(x.note) + '</div></div>';
   h += '<div class="ws-sec"><div class="ws-sec-t">例句</div>' + x.ex.map(function(e, i){
     return '<div class="g-ex"><div class="g-ex-jp">' + esc(e[0])
@@ -1193,8 +1312,9 @@ function renderGrammarSheet(){
   const ab = $('#gsAI');
   if(ab){
     ab.onclick = function(){
-      const prompt = '请讲解 JLPT ' + x.lv + ' 语法「' + x.g + '」（' + x.mean + '）。\n'
-        + '请按以下结构用中文讲解：\n1. 接续形式与变形规则\n2. 核心含义与使用场景\n3. 易错点、常见误用\n4. 与近义语法的辨析\n5. 再给 3 个贴近 JLPT 考法的例句（带假名和中文翻译）。';
+      const C = activeCourse();
+      const prompt = '请讲解 ' + C.name + ' ' + x.lv + ' 语法「' + x.g + '」（' + x.mean + '）。\n'
+        + '请按以下结构用中文讲解：\n1. ' + connLabel() + '与构成规则\n2. 核心含义与使用场景\n3. 易错点、常见误用\n4. 与近义语法 / 相似表达的辨析\n5. 再给 3 个贴近 ' + C.name + '实际运用的例句（' + (C.exHint || '附中文翻译') + '）。';
       closeGrammarSheet();
       askAI(prompt);
     };
@@ -1322,7 +1442,7 @@ function renderGramStudy(){
     }
     h += '<div class="g-detail-box">'
       + '<div class="g-mean">' + esc(x.mean) + '</div>'
-      + '<div class="g-row"><b>接续</b><span>' + esc(x.conn) + '</span></div>'
+      + '<div class="g-row"><b>' + connLabel() + '</b><span>' + esc(x.conn) + '</span></div>'
       + '<div class="g-row"><b>说明</b><span>' + esc(x.note) + '</span></div>'
       + '<div class="g-ex-title">例句</div>'
       + x.ex.map(function(e, i){
@@ -1383,8 +1503,8 @@ function renderGramStudy(){
 
 /* ============================================================
  *  词库中心：联网下载 / 自定义链接 / 粘贴导入 / AI 生成 + AI 翻译
+ *  BASE_WORDS（内置词库快照）与 LIB_LVS / LIB_NAME 由 loadCourseData() 按当前语言重建
  * ============================================================ */
-const BASE_WORDS = WORDS.slice();   // 内置词库快照（用于重建）
 
 /* ---------- 远程词表 ----------
    主源（中文 · 权威）：5mdld/anki-jlpt-decks「eggrolls JLPT 一万词」
@@ -1412,9 +1532,14 @@ const LIB_SRCS = {
     ]
   }
 };
-const LIB_LVS = ['N5','N4','N3','N2','N1'];
-const LIB_NAME = { N5:'JLPT N5', N4:'JLPT N4', N3:'JLPT N3', N2:'JLPT N2', N1:'JLPT N1' };
 const LIB_CACHE = {};      // { cn: 原文, en: 原文 } 内存缓存
+
+/* ---------- 按语言隔离的联网词库辅助 ---------- */
+function libLangOf(L){ return (L && L.lang) || 'ja'; }
+function langLibIds(lang){ lang = lang || activeId; return Object.keys(S.libs || {}).filter(function(id){ return libLangOf(S.libs[id]) === lang; }); }
+/* 词库 id 前缀：日语保持 v1.9 的旧 id（jlpt-n3 / paste-n5 …），其他语言加「语言:」前缀 */
+function libPrefix(base){ return activeId === 'ja' ? base : (activeId + ':' + base); }
+function isJaCourse(){ return activeId === 'ja'; }
 
 /* ---------- 网络 ---------- */
 function looksLikeHtml(s){
@@ -1478,11 +1603,17 @@ const RE_L = /^(tags?|level|jlpt|grade|n[1-5]|等级|级别)$/i;
 
 function cleanWord(w){ return String(w || '').replace(/^[\s\-\*•·]+/, '').replace(/^[0-9]+[.、)\]]\s*/, '').trim(); }
 
-/* 从 tags / level 字段里认出等级：JLPT_5 → N5、JLPT_1 → N1、N3 → N3 */
+/* 从 tags / level 字段里认出等级：JLPT_5 → N5、JLPT_1 → N1、N3 → N3；其他语言识别 A1 / A2 / B1 / B2 / C1 等课程等级 */
 function detectLv(s){
   const t = String(s || '').toUpperCase();
-  let m = t.match(/JLPT[_\s-]?([1-5])/) || t.match(/\bN\s?([1-5])\b/) || t.match(/([1-5])\s?级/) || t.match(/([1-5])\s?級/);
-  return m ? ('N' + m[1]) : '';
+  let m = t.match(/JLPT[_\s-]?([1-5])/) || t.match(/\bN\s?([1-5])\b/) || t.match(/([1-5])\s?[级級]/);
+  if(m) return 'N' + m[1];
+  const lvs = COURSES.reduce(function(a, c){ return a.concat(c.levels || []); }, []);
+  for(let i = 0; i < lvs.length; i++){
+    const lv = String(lvs[i]).toUpperCase();
+    if(new RegExp('(^|[^A-Z0-9])' + lv + '([^A-Z0-9]|$)').test(t)) return lv;
+  }
+  return '';
 }
 
 function normRow(out, seen, w, kana, mean, pos, lv){
@@ -1668,13 +1799,14 @@ function eggGrouped(text){
 }
 
 /* ---------- 词库应用 / 重建 ---------- */
+/* 只并入当前语言的联网 / AI 词库；word id 带语言前缀（日语沿用旧 key） */
 function applyLibs(){
-  Object.keys(S.libs || {}).forEach(function(id){
+  langLibIds(activeId).forEach(function(id){
     const L = S.libs[id];
     (L.rows || []).forEach(function(row){
       const w = row[0], kana = row[1] || '', mean = row[2] || '', pos = row[3] || '名';
       if(!w) return;
-      const key = w + '|' + kana;
+      const key = wordId(activeId, w, kana);
       const zhRaw = (row[4] && !isLvTag(row[4])) ? String(row[4]).trim() : '';
       const zh = zhRaw || (hasCJK(mean) ? mean : '');
       const ac = row[5] || '', ex = row[6] || '', ez = row[7] || '', fq = row[8] || '';
@@ -1705,7 +1837,7 @@ function rebuildWords(){
 function libInstalled(id){ return (S.libs || {})[id]; }
 
 /* ---------- 安装 / 删除 ---------- */
-function isLvTag(v){ return /^(N[1-5]|自定义)$/i.test(String(v || '').trim()); }
+function isLvTag(v){ return /^(N[1-5]|A[12]|B[12]|C[12]|自定义)$/i.test(String(v || '').trim()); }
 function libNormRow(r){
   if(!Array.isArray(r)) return r;
   if(r.length >= 5 && isLvTag(r[4])) return r.slice(0, 4);
@@ -1725,7 +1857,7 @@ function libInstall(id, name, lv, rows){
       }
     }
   });
-  S.libs[id] = { name: name, lv: lv, at: Date.now(), rows: merged };
+  S.libs[id] = { name: name, lv: lv, lang: activeId, at: Date.now(), rows: merged };
   saveState();
   rebuildWords();
   return merged.length;
@@ -1782,14 +1914,14 @@ async function libDownloadLv(lv, key){
     toast('文件解析成功（共 ' + total + ' 词），但没有 ' + lv + ' 级的词', 3200);
     return;
   }
-  const id = (key === 'cn' ? 'jlpt-' : 'en-') + lv.toLowerCase();
+  const id = libPrefix((key === 'cn' ? 'jlpt-' : 'en-') + lv.toLowerCase());
   const nm = LIB_NAME[lv] + (key === 'cn' ? ' · 中文' : ' · 英文');
   const n = libInstall(id, nm, lv, rows);
   renderLib(); refreshHome(); renderVocab();
   toast('✅ ' + nm + ' 已入库 ' + n + ' 词' + (key === 'en' ? '（英文释义，可点「🤖 全部译完」）' : '（含例句/声调）'), 3200);
 }
 
-/* 一键把 N5→N1 全部入库 */
+/* 一键把 N5→N1 全部入库（仅日语 JLPT 词表源） */
 async function libDownloadAll(key){
   key = key || 'cn';
   libBtnBusy('[data-lib="' + key + '-ALL"]', '下载中…');
@@ -1800,7 +1932,7 @@ async function libDownloadAll(key){
   LIB_LVS.forEach(function(lv){
     const rows = g[lv] || [];
     if(!rows.length) return;
-    const id = (key === 'cn' ? 'jlpt-' : 'en-') + lv.toLowerCase();
+    const id = libPrefix((key === 'cn' ? 'jlpt-' : 'en-') + lv.toLowerCase());
     const nm = LIB_NAME[lv] + (key === 'cn' ? ' · 中文' : ' · 英文');
     libInstall(id, nm, lv, rows);
     sum += rows.length; parts.push(lv + ' ' + rows.length);
@@ -1820,7 +1952,7 @@ async function libImportUrl(){
   if(!text) return toast('下载失败（网络或跨域）', 2800);
   const rows = libParse(text, lv).map(function(r){ return r.slice(0, 4); });
   if(!rows.length) return toast('解析不出词条（' + text.length + ' 字符）。首行：' + text.slice(0, 50).replace(/\n/g, ' '), 4600);
-  const id = 'url-' + url.slice(-24).replace(/[^a-zA-Z0-9]/g, '');
+  const id = libPrefix('url-' + url.slice(-24).replace(/[^a-zA-Z0-9]/g, ''));
   const n = libInstall(id, '自定义链接 · ' + lv, lv, rows);
   $('#libUrl').value = '';
   renderLib(); refreshHome(); renderVocab();
@@ -1832,31 +1964,46 @@ function libImportPaste(){
   const lv = $('#libPasteLv').value;
   if(!text) return toast('先粘贴内容');
   const rows = libParse(text, lv).map(function(r){ return r.slice(0, 4); });
-  if(!rows.length) return toast('解析不出词条。支持：表記|かな|释义|词性 / CSV（带表头）/ JSON 数组', 3600);
-  const n = libInstall('paste-' + String(lv).toLowerCase(), '粘贴导入 · ' + lv, lv, rows);
+  if(!rows.length) return toast('解析不出词条。支持：单词|读音|释义|词性 / CSV（带表头）/ JSON 数组', 3600);
+  const n = libInstall(libPrefix('paste-' + String(lv).toLowerCase()), '粘贴导入 · ' + lv, lv, rows);
   $('#libPaste').value = '';
   renderLib(); refreshHome(); renderVocab();
   toast('✅ 已导入 ' + n + ' 词');
 }
 
 /* ---------- AI：生成词库 ---------- */
-/* AI 生成词条的校验：必须「表記|かな|中文释义|词性」，且释义必须含中文、かな必须是假名 */
+/* 读音校验：按当前语言的书写系统判断（日语假名 / 韩语罗马音 / 俄语西里尔字母+重音 / 拉丁字母） */
+function validReading(C, s){
+  s = String(s || '').trim();
+  if(!s) return false;
+  if(C.id === 'ja') return /[\u3040-\u30ff]/.test(s);                     // 日语：必须含假名
+  if(C.script === 'hangul') return /^[a-z][a-z\- ]*$/i.test(s);            // 韩语：罗马音转写
+  if(C.script === 'cyrillic') return /^[\u0400-\u04ff\u0301\s-]+$/.test(s); // 俄语：西里尔字母 + 可选重音符
+  return /^[A-Za-z\u00C0-\u024F\u1E00-\u1EFF'’ .-]+$/.test(s);            // 拉丁语系
+}
+/* AI 生成词条的校验：必须四列齐全、「单词 + 读音 + 中文释义 + 词性」，且释义必须含中文、读音符合当前语言 */
 function validGenRow(r){
   if(!r || !r[0] || !r[1] || !r[2]) return false;
+  const C = activeCourse();
   if(!hasCJK(r[2])) return false;                              // 释义必须是中文
-  if(!/[\u3040-\u30ff]/.test(r[1])) return false;              // かな必须是假名
-  if(r[1].length > 14 || r[0].length > 16) return false;
+  if(!validReading(C, r[1])) return false;                     // 读音必须符合当前语言规则
+  if(r[1].length > 24 || r[0].length > 24) return false;
   return true;
 }
 
-/* 归一化：去空格、去编号、词性收口 */
+/* 归一化：去空格、去编号、词性收口（日语沿用旧词性表，其他语言保留原词性） */
 function cleanGenRow(r){
-  const POS = /^(名|动1|动2|动3|形1|形2|副|连体|接续|惯用|感|叹|连体词|接头|接尾)$/;
+  const C = activeCourse();
   let w = String(r[0] || '').trim();
   let k = String(r[1] || '').trim();
   let m = String(r[2] || '').replace(/\s+/g, ' ').trim();
   let p = String(r[3] || '').trim();
-  if(!POS.test(p)) p = '名';
+  if(C.id === 'ja'){
+    const POS = /^(名|动1|动2|动3|形1|形2|副|连体|接续|惯用|感|叹|连体词|接头|接尾)$/;
+    if(!POS.test(p)) p = '名';
+  } else {
+    p = p ? p.slice(0, 12) : '名';
+  }
   return [w, k, m, p];
 }
 
@@ -1864,22 +2011,25 @@ function cleanGenRow(r){
 async function aiProofreadGen(rows, lv){
   const out = { rows: rows.slice(), fixed: 0, notes: [] };
   if(!rows.length) return out;
+  const C = activeCourse();
+  const isJa = C.id === 'ja';
+  const cols = C.wordCols || '单词|读音|中文释义|词性';
   const lines = rows.map(function(r, i){ return (i + 1) + '. ' + r[0] + '|' + r[1] + '|' + r[2] + '|' + r[3]; }).join('\n');
-  const prompt = '下面是我刚生成的一份 JLPT ' + lv + ' 词汇表（格式：序号. 表記|かな|中文释义|词性），请逐条自检并勘误。\n'
+  const prompt = '下面是我刚生成的一份 ' + C.name + ' ' + lv + ' 词汇表（格式：序号. ' + cols + '），请逐条自检并勘误。\n'
     + '\n【逐条检查】\n'
-    + '· 表記 写法是否规范（不要错字、不要多余中文）\n'
-    + '· かな 读音是否正确完整（长音、促音、浊音；片假名词写平假名读音）\n'
-    + '· 中文释义 是否准确、简洁、无英文、无日文\n'
-    + '· 词性 是否正确（名 / 动1 / 动2 / 动3 / 形1 / 形2 / 副 / 连体 / 接续 / 惯用 / 感）\n'
-    + '· 是否有重复词；是否难度贴合 JLPT ' + lv + '（太简单/太难的换成同级真正常考词）\n'
+    + '· 单词 写法是否规范、拼写与重音符号是否正确\n'
+    + '· 读音 是否符合要求（' + C.readingRule + '）\n'
+    + '· 中文释义 是否准确、简洁、无英文、无' + C.name + '\n'
+    + '· 词性 是否正确（' + C.posHint + '）\n'
+    + '· 是否有重复词；是否难度贴合 ' + C.name + ' ' + lv + '（太简单/太难的换成同级真正常考词）\n'
     + '\n【输出格式 必须严格遵守】\n'
     + '第一部分：用「## 勘误说明」开头，后面每条一行、以「- 」开头，写清改了什么，例如：\n'
-    + '- 第3条 かな 错误：けんたい → けんてい\n'
+    + '- 第3条 读音错误：… → …\n'
     + '- 第7条 释义不准：修正为「…」\n'
     + '（若全部正确，只写一行：- 未发现错误）\n'
-    + '第二部分：用「## 修正后的词表」开头，然后用 ``` 代码块给出**完整**的修正后词表，行数必须等于 ' + rows.length + '，每行「表記|かな|中文释义|词性」，不要编号、不要表头、不要英文。\n'
+    + '第二部分：用「## 修正后的词表」开头，然后用 ``` 代码块给出**完整**的修正后词表，行数必须等于 ' + rows.length + '，每行「' + cols + '」，不要编号、不要表头、不要英文。\n'
     + '\n【待检查词表】\n' + lines;
-  const txt = await callAI([{ role:'system', content:'你是严谨的日汉词典校对编辑，负责 JLPT 词表勘误。只输出要求的两部分：勘误说明 + 修正后的词表。' }, { role:'user', content: prompt }], { stream:false });
+  const txt = await callAI([{ role:'system', content:'你是严谨的' + C.name + '词典校对编辑，负责 ' + C.name + '词表勘误。只输出要求的两部分：勘误说明 + 修正后的词表。' }, { role:'user', content: prompt }], { stream:false });
 
   /* 抽取修正后的词表：优先代码块，其次整段解析 */
   let fixed = [];
@@ -1942,14 +2092,14 @@ async function aiGenVocab(){
   WORDS.filter(function(w){ return w.lv === lv; }).forEach(function(w){ knownSet[w.w] = 1; });
   const avoid = Object.keys(knownSet);
 
-  let prompt = '你是 JLPT ' + lv + ' 命题老师。请一次性列出 ' + want + ' 个 JLPT ' + lv + ' 级别的高频日语单词。\n'
+  let prompt = '你是 ' + activeCourse().name + ' ' + lv + ' 级别的命题老师。请一次性列出 ' + want + ' 个 ' + activeCourse().name + ' ' + lv + ' 级别的高频单词。\n'
     + '\n【输出格式】每行一个词，严格用竖线分 4 列，不要编号、不要表头、不要 Markdown、不要解释、不要额外文字：\n'
-    + '表記|かな|中文释义|词性\n'
-    + '· 列1 表記：日语写法（汉字/假名/片假名，照常用写法）\n'
-    + '· 列2 かな：完整平假名读音（片假名词也写平假名读音）\n'
-    + '· 列3 中文释义：必须是简体中文，不许英文/日文/拼音；多个义项用「；」分隔，最长 14 字\n'
-    + '· 列4 词性：只能用 名 / 动1 / 动2 / 动3 / 形1 / 形2 / 副 / 连体 / 接续 / 惯用 / 感\n'
-    + '· 例：規制|きせい|限制；管制|名\n'
+    + activeCourse().wordCols + '\n'
+    + '· 列1 单词：' + (isJaCourse() ? '日语写法（汉字/假名/片假名，照常用写法）' : activeCourse().name + '的标准书写形式（名词带冠词 / 拼写规范）') + '\n'
+    + '· 列2 读音：' + activeCourse().readingRule + '\n'
+    + '· 列3 中文释义：必须是简体中文，不许英文/拼音；多个义项用「；」分隔，最长 14 字\n'
+    + '· 列4 词性：只能用 ' + activeCourse().posHint + '\n'
+    + '· 例：' + activeCourse().genExample + '\n'
     + '· 必须一次性输出全部 ' + want + ' 行（行数必须等于 ' + want + '），不许省略、不许写「以下省略」。';
   if(avoid.length){
     prompt += '\n\n【我词库里已有的 ' + lv + ' 词（共 ' + avoid.length + ' 个，绝对不要重复）】\n' + avoid.slice(0, 200).join('、');
@@ -1957,7 +2107,7 @@ async function aiGenVocab(){
 
   try{
     toast('AI 生成中：一次生成 ' + want + ' 个 ' + lv + ' 词…', 2000);
-    const txt = await callAI([{ role:'system', content:'你是 JLPT 词汇专家，只输出「表記|かな|中文释义|词性」四列竖线格式的列表，一行一个词，中文释义一律用简体中文，严格按要求的行数输出。' }, { role:'user', content: prompt }], { stream:false });
+    const txt = await callAI([{ role:'system', content:'你是' + activeCourse().name + '词汇专家，只输出「' + activeCourse().wordCols + '」四列竖线格式的列表，一行一个词，中文释义一律用简体中文，严格按要求的行数输出。' }, { role:'user', content: prompt }], { stream:false });
     let rows = libParse(txt, lv);
     let rejected = 0;
     rows = rows.filter(function(r){
@@ -1972,7 +2122,7 @@ async function aiGenVocab(){
       if(knownSet[r[0]] || seen[r[0]]) return;
       seen[r[0]] = 1; got.push(r);
     });
-    if(!got.length) throw new Error('AI 返回的词条都不合格（释义需为中文、かな需为假名）');
+    if(!got.length) throw new Error('AI 返回的词条都不合格（释义需为中文、读音需符合当前语言规则）');
     if(got.length > want) got = got.slice(0, want);
 
     /* 第二轮：自检勘误 */
@@ -1982,7 +2132,7 @@ async function aiGenVocab(){
     try{ proof = await aiProofreadGen(got, lv); }catch(e2){ proof.notes = ['（自检步骤失败：' + e2.message + '）']; }
     const finalRows = proof.rows.filter(validGenRow).map(cleanGenRow);
 
-    const id = 'ai-' + String(lv).toLowerCase();
+    const id = libPrefix('ai-' + String(lv).toLowerCase());
     const totalN = libInstall(id, 'AI 生成 · ' + lv, lv, finalRows);
     renderLib(); refreshHome(); renderVocab();
     toast('✅ 一次性生成 ' + got.length + ' 词 → 入库 ' + finalRows.length + ' 词（自检修正 ' + proof.fixed + ' 条' + (rejected ? ('，过滤 ' + rejected + ' 条不合格') : '') + '）', 3800);
@@ -1998,7 +2148,7 @@ async function aiGenVocab(){
    只有 prompt 太大（>11 万字符）或模型输出被截断时才自动续下一批 */
 let TR_BUSY = false;
 function pendingRows(ids){
-  const list = ids && ids.length ? ids : Object.keys(S.libs || {});
+  const list = ids && ids.length ? ids : langLibIds(activeId);
   const items = [];
   list.forEach(function(id){
     const L = S.libs[id]; if(!L) return;
@@ -2036,14 +2186,14 @@ async function aiTranslateLibs(ids){
         lines.push(line); chars += line.length + 1; n++;
       }
       toast('AI 翻译中：已完成 ' + done + ' / ' + totalTodo + '（本次提交 ' + n + ' 条）', 1600);
-      const prompt = '你是日汉词典编辑。下面每行是一个日语单词和它的英文释义（格式「序号. 单词 = 英文释义」），请把英文释义译成简洁、自然、准确的简体中文。'
+      const prompt = '你是专业词典编辑。下面每行是一个' + activeCourse().name + '单词和它的英文释义（格式「序号. 单词 = 英文释义」），请把英文释义译成简洁、自然、准确的简体中文。'
         + '\n\n【输出要求】\n'
         + '1. 每条只输出一行：「单词|中文释义」，也就是把等号后面的英文换成中文。\n'
         + '2. 行数、顺序必须与输入完全一致（共 ' + n + ' 行），不要漏行、不要多行、不要编号、不要表头、不要解释、不要 Markdown。\n'
         + '3. 中文释义不超过 14 个字；有多个义项时用「；」分隔，最多 3 个。\n'
         + '4. 译文里不要出现英文（专有名词、缩写除外）；不要只写词性；动词写「…」、形容词写「…的」。\n'
-        + '5. 单词本身照抄输入（汉字/假名原样，不要转简体或改字）。\n\n' + lines.join('\n');
-      const txt = await callAI([{ role: 'system', content: '你是日汉词典编辑，只输出「单词|中文释义」格式的列表，一行一条，不加任何多余文字。' }, { role: 'user', content: prompt }], { stream: false });
+        + '5. 单词本身照抄输入（原样，不要改写拼写）。\n\n' + lines.join('\n');
+      const txt = await callAI([{ role: 'system', content: '你是专业词典编辑，只输出「单词|中文释义」格式的列表，一行一条，不加任何多余文字。' }, { role: 'user', content: prompt }], { stream: false });
       calls++;
       /* 解析：按单词对齐；对不上时按行序兜底 */
       const map = {}; const arr = [];
@@ -2083,6 +2233,7 @@ function aiTranslateLib(id){ return aiTranslateLibs([id]); }
 
 /* ---------- 渲染词库页 ---------- */
 function renderLib(){
+  const C = activeCourse();
   /* 统计 */
   const byLv = {};
   WORDS.forEach(function(w){ byLv[w.lv] = (byLv[w.lv] || 0) + 1; });
@@ -2095,14 +2246,14 @@ function renderLib(){
       + '<div class="lib-stat"><b>' + libN + '</b><small>联网 / AI</small></div>'
       + '<div class="lib-stat"><b>' + (byLv[S.set.level] || 0) + '</b><small>当前等级 ' + S.set.level + '</small></div>'
       + '</div>'
-      + '<div class="lib-lv">' + ['N5','N4','N3','N2','N1'].map(function(l){
+      + '<div class="lib-lv">' + C.levels.map(function(l){
           return '<span>' + l + ' <b>' + (byLv[l] || 0) + '</b></span>';
         }).join('') + '</div>';
   }
 
-  /* 内置在线源 */
+  /* 内置在线源（仅日语 JLPT 词表；其他语言在 #nonJaLibHint 中提示） */
   const box = $('#libSources');
-  if(box){
+  if(box && C.id === 'ja'){
     const cnAny = LIB_LVS.some(function(lv){ return !!libInstalled('jlpt-' + lv.toLowerCase()); });
     let html = '<button class="btn lib-all" data-lib="cn-ALL">' + (cnAny ? '⬇ 更新全部中文词表（eggrolls N5→N1）' : '⬇ 一键下载中文词表（eggrolls JLPT 一万词 N5→N1）') + '</button>';
     html += LIB_LVS.map(function(lv){
@@ -2153,12 +2304,12 @@ function renderLib(){
     }
   }
 
-  /* 已安装列表 */
+  /* 已安装列表（仅当前语言） */
   const inst = $('#libInstalled');
   if(inst){
-    const ids = Object.keys(S.libs || {});
+    const ids = langLibIds(activeId);
     if(!ids.length){
-      inst.innerHTML = '<div class="empty">还没有联网词库<br>上面挑一个下载，或在下面粘贴 / 让 AI 生成</div>';
+      inst.innerHTML = '<div class="empty">还没有联网词库<br>上面挑一个下载，或在下面粘贴 / 让 AI 生成（当前：' + esc(C.name) + '）</div>';
     } else {
       const todoAll = libTodoCount(ids);
       inst.innerHTML = (todoAll
@@ -2196,17 +2347,21 @@ if($('#libGenGo')) $('#libGenGo').onclick = function(){ aiGenVocab(); };
 /* ============================================================
  *  AI 助手
  * ============================================================ */
-const AI_QUICK = [
-  ['📖 讲解单词', '讲解我刚才答错的单词，给出例句和记忆方法'],
-  ['🔍 は vs が', '详细讲解日语助词「は」和「が」的区别，给 5 组例句。'],
-  ['🎯 出 5 道 N1 题', '请按 JLPT N1 难度出 5 道语法选择题（先不给答案）。'],
-  ['📅 7 天计划', '按我当前的等级，给我排一份 7 天日语学习计划（含每天词汇量、语法点、练习方式）。'],
-  ['🧠 助记法', '把下面这 10 个日语单词编成好记的联想/谐音记忆法：'],
-  ['🌐 翻译练习', '把这句话翻译成日语并说明语感：我今天有点累，想早点回家。'],
-  ['🗣 会话陪练', '我们开始日语会话练习，请你只用日语提问。'],
-  ['📚 词库概况', '我现在的词库什么情况？各等级各有多少词、我已经学到哪了、有多少待复习？顺便给我接下来的学习建议。'],
-  ['🧹 清空对话', '']
-];
+/* 快捷提问：按当前学习语言动态生成 */
+function aiQuickList(){
+  const C = activeCourse();
+  return [
+    ['📖 讲解单词', '讲解我刚才答错或不懂的单词，给出例句和记忆方法'],
+    ['🔍 语法辨析', C.quickGrammar || ('详细讲解' + C.name + '中最容易混淆的语法点，并给 5 组例句。')],
+    ['🎯 出 5 道题', '请按 ' + C.name + ' ' + (C.levels[C.levels.length - 1] || '') + ' 难度出 5 道选择题（先不给答案）。'],
+    ['📅 7 天计划', '按我当前的等级，给我排一份 7 天' + C.name + '学习计划（含每天词汇量、语法点、练习方式）。'],
+    ['🧠 助记法', '把下面这 10 个' + C.name + '单词编成好记的联想 / 谐音记忆法：'],
+    ['🌐 翻译练习', C.translatePrompt || ('把这句话翻译成' + C.name + '并说明语感：我今天有点累，想早点回家。')],
+    ['🗣 会话陪练', '我们开始' + C.name + '会话练习，请你只用' + C.name + '提问。'],
+    ['📚 词库概况', '我现在的词库什么情况？各等级各有多少词、我已经学到哪了、有多少待复习？顺便给我接下来的学习建议。'],
+    ['🧹 清空对话', '']
+  ];
+}
 
 let chatBusy = false, abortCtrl = null;
 
@@ -2217,11 +2372,14 @@ function isReasoningModel(m){
 
 function renderAI(){
   const a = aiCfg();
+  const C = activeCourse();
+  const hd = $('#aiHeaderTitle'); if(hd) hd.textContent = '🤖 AI ' + C.name + '老师';
+  const quick = aiQuickList();
   // 快捷提问
   if($('#aiQuick')){
-    $('#aiQuick').innerHTML = AI_QUICK.map((q,i)=>`<button data-i="${i}">${esc(q[0])}</button>`).join('');
+    $('#aiQuick').innerHTML = quick.map((q,i)=>`<button data-i="${i}">${esc(q[0])}</button>`).join('');
     $$('#aiQuick button').forEach(b=> b.onclick = ()=>{
-      const it = AI_QUICK[+b.dataset.i];
+      const it = quick[+b.dataset.i];
       if(!it[1]){ S.chat=[]; saveState(); renderChat(); return; }
       askAI(it[1]);
     });
@@ -2247,11 +2405,12 @@ function fillAICfg(){
   $('#aiMaxToken').value = String(a.maxTok);
   $('#aiTemp').value = a.temp;
   $('#aiTempVal').textContent = a.temp;
-  $('#aiSys').value = a.sys || DEF_SYS;
+  $('#aiSys').value = aiSys();
   $('#aiStream').checked = !!a.stream;
   renderModelSelect();
-  $('#aiPromptPresets').innerHTML = PROMPT_PRESETS.map((p,i)=>`<button data-i="${i}">${esc(p[0])}</button>`).join('');
-  $$('#aiPromptPresets button').forEach(b=> b.onclick = ()=>{ $('#aiSys').value = PROMPT_PRESETS[+b.dataset.i][1]; toast('已载入预设提示词，记得点保存'); });
+  const presets = promptPresets(activeCourse());
+  $('#aiPromptPresets').innerHTML = presets.map((p,i)=>`<button data-i="${i}">${esc(p[0])}</button>`).join('');
+  $$('#aiPromptPresets button').forEach(b=> b.onclick = ()=>{ $('#aiSys').value = presets[+b.dataset.i][1]; toast('已载入预设提示词，记得点保存'); });
 }
 function renderModelSelect(){
   const a = aiCfg();
@@ -2320,7 +2479,7 @@ function saveAICfg(){
   a.maxTok = $('#aiMaxToken').value;
   const tv = parseFloat($('#aiTemp').value);
   a.temp = isNaN(tv) ? 0.7 : tv;
-  a.sys = $('#aiSys').value || DEF_SYS;
+  a.sys = $('#aiSys').value || activeCourse().sysPrompt || DEF_SYS;
   a.stream = $('#aiStream').checked;
   saveState(); renderAI(); toast('AI 配置已保存');
 }
@@ -2365,14 +2524,16 @@ function libSnapshot(){
 /* 拼一段「本机词库与学习数据」给 AI 当上下文 */
 function libContext(userText){
   try{
+    const C = activeCourse();
     const st = libSnapshot();
     const t = String(userText || '');
-    let s2 = '【本机词库与学习数据】（回答用户关于词库、进度、背单词的问题时可引用）\n';
+    let s2 = '【当前学习语言】' + C.name + '（' + C.native + '），等级体系 ' + C.levels.join(' / ') + '\n';
+    s2 += '【本机词库与学习数据】（回答用户关于词库、进度、背单词的问题时可引用）\n';
     s2 += '词库总量 ' + st.total + ' 词；分级：' + Object.keys(st.byLv).map(function(k){ return k + ' ' + st.byLv[k]; }).join(' / ') + '\n';
     s2 += '当前学习等级 ' + st.lv + '：共 ' + st.lvTotal + ' 词，已学 ' + st.learned + '，待复习 ' + st.due
        + '；今日新学 ' + (st.today.n || 0) + '、复习 ' + (st.today.r || 0)
        + '；连续打卡 ' + (S.streak || 0) + ' 天\n';
-    const libIds = Object.keys(S.libs || {});
+    const libIds = langLibIds(activeId);
     if(libIds.length){
       s2 += '联网 / AI 词库：' + libIds.map(function(id){
         const L2 = S.libs[id];
@@ -2390,13 +2551,16 @@ function libContext(userText){
       if(!w.w) continue;
       if(t.indexOf(w.w) >= 0 || (w.kana && t.indexOf(w.kana) >= 0)) push(w);
     }
-    const lvM = t.match(/N([1-5])/i);
-    if(lvM){
-      WORDS.filter(function(w){ return w.lv === ('N' + lvM[1]); }).slice(0, 24).forEach(push);
-    }
+    /* 识别用户提到的等级（N5–N1 / A1–C1 等，大小写不敏感） */
+    const tU = t.toUpperCase();
+    C.levels.forEach(function(lv){
+      if(new RegExp('(^|[^A-Z0-9])' + lv + '([^A-Z0-9]|$)').test(tU)){
+        WORDS.filter(function(w){ return w.lv === lv; }).slice(0, 24).forEach(push);
+      }
+    });
     levelWords().forEach(function(w){ if(hits.length < 34) push(w); });
     if(hits.length){
-      s2 += '词库词条样例（表記|かな|释义|等级）：\n'
+      s2 += '词库词条样例（单词|读音|释义|等级）：\n'
         + hits.map(function(w){ return w.w + '|' + w.kana + '|' + (w.zh || w.mean) + '|' + w.lv; }).join('\n');
     }
     return s2;
@@ -2417,7 +2581,7 @@ function mdToHtml(t){
 function renderChat(){
   const box = $('#aiChat');
   if(!S.chat.length){
-    box.innerHTML = `<div class="msg sys">配置好 API Key 与模型后，向 AI 老师提问吧。<br>可以点上方快捷提问，或在单词卡上点「🤖 问 AI」。</div>`;
+    box.innerHTML = `<div class="msg sys">配置好 API Key 与模型后，向 AI ${esc(activeCourse().name)}老师提问吧。<br>可以点上方快捷提问，或在单词详情 / 语法详情里点「🤖 AI」。</div>`;
     return;
   }
   box.innerHTML = S.chat.map(m=>{
@@ -2449,7 +2613,7 @@ function aiHeaders(){
   const a = aiCfg();
   const h = { 'Content-Type':'application/json' };
   if(a.key) h['Authorization'] = 'Bearer '+a.key;
-  if(/openrouter/.test(a.base)) { h['HTTP-Referer']='https://jpmaster.local'; h['X-Title']='JP Master'; }
+  if(/openrouter/.test(a.base)) { h['HTTP-Referer']='https://jpmaster.local'; h['X-Title']='LangMaster'; }
   return h;
 }
 function aiEndpoint(){ return (aiCfg().base||'').replace(/\/$/,'') + '/chat/completions'; }
@@ -2493,7 +2657,7 @@ async function sendChat(text){
   const bubble = box.lastElementChild;
 
   const libCtx = libContext(text);
-  const messages = [{ role:'system', content: a.sys||DEF_SYS }]
+  const messages = [{ role:'system', content: aiSys() }]
     .concat(libCtx ? [{ role:'system', content: libCtx }] : [])
     .concat(S.chat.slice(0,-2).slice(-12).map(m=>({role:m.role, content:m.content})))
     .concat([{ role:'user', content:text }]);
@@ -2593,11 +2757,185 @@ $('#aiInput').oninput = function(){ this.style.height='auto'; this.style.height 
 $('#aiInput').onkeydown = e=>{ if(e.key==='Enter' && !e.shiftKey){ e.preventDefault(); $('#aiSend').click(); } };
 
 /* ============================================================
+ *  多语言课程切换 / 界面文案 / 课程数据装载
+ * ============================================================ */
+/* 按课程重建：等级体系、词库、语法、字母表命名、词库下载命名 */
+function loadCourseData(id){
+  if(!COURSE_MAP[id]) id = 'ja';
+  activeId = id;
+  const C = activeCourse();
+  const lvs = (C.levels || ['N5']).slice();
+  LEVELS = lvs.concat(['ALL']);
+  LVNAME = {}; lvs.forEach(function(l){ LVNAME[l] = (C.levelNames && C.levelNames[l]) || l; }); LVNAME.ALL = '全部等级';
+  LV_RANK = {}; lvs.forEach(function(l, i){ LV_RANK[l] = i + 1; });
+  if(!LEVELS.includes(S.set.level)) S.set.level = lvs[0];
+
+  /* 词库：内置 + 当前语言的联网 / AI 词库 */
+  BASE_WORDS = buildBaseWords(C);
+  WORDS.length = 0;
+  Object.keys(WMAP).forEach(function(k){ delete WMAP[k]; });
+  BASE_WORDS.forEach(function(w, i){ w.i = i; WORDS.push(w); WMAP[w.id] = w; });
+  applyLibs();
+
+  /* 语法 */
+  rebuildGrammar();
+  G_LV = (S.set.level === 'ALL' || !lvs.includes(S.set.level)) ? lvs[0] : S.set.level;
+  G_FILTER = 'all'; G_KW = '';
+  if($('#gSearch')) $('#gSearch').value = '';
+
+  /* 字母表选择重置（renderKana 时会自动选第一项） */
+  KSCRIPT = null; KCAT = null;
+
+  /* 词库下载命名（仅日语 JLPT 源使用） */
+  LIB_LVS = lvs.slice();
+  LIB_NAME = {}; LIB_LVS.forEach(function(l){ LIB_NAME[l] = (C.id === 'ja' ? 'JLPT ' : C.name + ' ') + l; });
+  return C;
+}
+
+/* 关闭所有弹层 / 学习层（切换语言时调用） */
+function closeAllOverlays(){
+  ['#wordSheet', '#grammarSheet', '#study', '#gramStudy'].forEach(function(sel){
+    const el = $(sel); if(el) el.classList.add('hidden');
+  });
+  document.body.classList.remove('sheet-open', 'studying');
+  WS.id = null; GSHEET.id = null;
+  STUDY.on = false; GS.on = false;
+}
+
+/* 按当前课程刷新界面上的语言相关文案 */
+function applyCourseChrome(){
+  const C = activeCourse();
+  const isJa = C.id === 'ja';
+  const setText = function(sel, txt){ const el = $(sel); if(el) el.textContent = txt; };
+  const setDisp = function(sel, on){ const el = $(sel); if(el) el.style.display = on ? '' : 'none'; };
+  document.title = '语言骚舒者 · 七国语言学习';
+  setText('#brandLogo', C.logo || '语');
+  setText('#brandName', '语言骚舒者');
+  setText('#cvTitle', '语言骚舒者');
+  setText('#cvDeco', C.logo || '语');
+  setText('#cvSub', C.levelDesc + ' · 单词 · ' + C.chartName + ' · 语法 · AI');
+  setText('#quickKanaTxt', C.chartName);
+  setText('#tabKanaTxt', C.tabChart || '字母');
+  setText('#kanaTitle', C.chartTitle || C.chartName || '字母表');
+  setText('#kanaQuizTitle', C.quizTitle || '字母测验');
+  setText('#aiHeaderTitle', '🤖 AI ' + C.name + '老师');
+  setText('#grammarHint', '离线内置' + C.name + ' ' + C.levelDesc + ' 语法：掌握结构、释义、易错点与双语例句；卡片学习按「需巩固 / 模糊 / 已掌握」记录进度。');
+  setText('#aboutVer', '语言骚舒者 v' + APP_VERSION);
+
+  /* 首页 JLPT 倒计时卡：仅带考试配置的课程（日语 JLPT）显示 */
+  setDisp('#jlptCard', !!C.exam);
+  /* 设置里的 JLPT 日期 */
+  setDisp('#lblJlptDate', !!C.exam);
+  setDisp('#setJlptDate', !!C.exam);
+
+  /* 词库页：日语显示内置在线词表源；其他语言显示说明卡片 */
+  setDisp('#jaLibBox', isJa);
+  const nj = $('#nonJaLibHint');
+  if(nj){
+    setDisp('#nonJaLibHint', !isJa);
+    nj.innerHTML = '<b>🌐 ' + esc(C.name) + '扩展词库</b>'
+      + '<div class="hint" style="margin-top:6px">内置词库已包含 ' + esc(C.name) + ' ' + esc(C.levelDesc) + ' 基础词汇。需要更多词汇时，可用下方 <b>🤖 AI 生成词库</b>（按等级一次生成一批）、<b>📋 粘贴导入</b> 或 <b>🔗 自定义链接导入</b>；'
+      + '每行格式：<code>' + esc(C.wordCols) + '|等级</code>，例：<code>' + esc(C.genExample) + '|' + esc(C.levels[0]) + '</code>。</div>';
+  }
+
+  /* 词库浏览的排序与搜索文案 */
+  const sortEl = $('#wordSort');
+  if(sortEl){
+    const opt = function(v){ return sortEl.querySelector('option[value="' + v + '"]'); };
+    if(opt('kana')) opt('kana').textContent = isJa ? '假名顺序 あ→ん' : '读音 A→Z';
+    if(opt('kanaD')) opt('kanaD').textContent = isJa ? '假名顺序 ん→あ' : '读音 Z→A';
+    if(opt('lvA')) opt('lvA').textContent = '等级 ' + C.levels[0] + '→' + C.levels[C.levels.length - 1];
+    if(opt('lvD')) opt('lvD').textContent = '等级 ' + C.levels[C.levels.length - 1] + '→' + C.levels[0];
+    if(opt('freq')){
+      opt('freq').style.display = isJa ? '' : 'none';
+      opt('freq').disabled = !isJa;
+      if(!isJa && sortEl.value === 'freq') sortEl.value = 'def';
+    }
+  }
+  const ws = $('#wordSearch');
+  if(ws) ws.placeholder = isJa ? '搜索汉字/假名/中文' : '搜索单词/读音/中文';
+
+  /* 词库页下拉：等级选项来自当前课程 */
+  const fillLv = function(sel, extra){
+    const el = $(sel); if(!el) return;
+    const cur = el.value;
+    const lv = C.levels.slice(); if(extra) lv.push('自定义');
+    el.innerHTML = lv.map(function(l){ return '<option>' + esc(l) + '</option>'; }).join('');
+    el.value = lv.includes(cur) ? cur : lv[0];
+  };
+  fillLv('#libUrlLv', true); fillLv('#libPasteLv', true); fillLv('#libGenLv', false);
+  const lpl = $('#libPaste');
+  if(lpl) lpl.placeholder = '每行一个词：' + C.wordCols + '\n例：' + C.genExample;
+  const cva = $('#customVocab');
+  if(cva) cva.placeholder = '每行一个词：' + C.wordCols + '|等级\n例：' + C.genExample + '|' + C.levels[0];
+  const aiIn = $('#aiInput');
+  if(aiIn) aiIn.placeholder = C.aiPlaceholder || ('问点什么…（例如：帮我讲解一个' + C.name + '语法点）');
+
+  /* 设置页：语言下拉、等级下拉 */
+  const setLang = $('#setLang');
+  if(setLang){
+    setLang.innerHTML = COURSES.map(function(c){
+      return '<option value="' + esc(c.id) + '">' + esc((c.flag || '') + ' ' + c.name + ' · ' + c.native) + '</option>';
+    }).join('');
+    setLang.value = activeId;
+  }
+  const setLv = $('#setLevel');
+  if(setLv){
+    setLv.innerHTML = C.levels.map(function(l){ return '<option>' + esc(l) + '</option>'; }).join('');
+    setLv.value = C.levels.includes(S.set.level) ? S.set.level : C.levels[0];
+  }
+  renderLangChips();
+}
+
+/* 首页语言切换条 */
+function renderLangChips(){
+  const box = $('#langChips'); if(!box) return;
+  box.innerHTML = COURSES.map(function(c){
+    return '<button class="lang-chip' + (c.id === activeId ? ' on' : '') + '" data-lang="' + esc(c.id) + '">'
+      + '<span class="lc-flag">' + c.flag + '</span>' + esc(c.name) + '</button>';
+  }).join('');
+  box.querySelectorAll('.lang-chip').forEach(function(b){
+    b.onclick = function(){ switchCourse(b.dataset.lang); };
+  });
+}
+
+/* 切换学习语言：保存当前语言等级、重建数据并刷新界面 */
+function switchCourse(id){
+  if(!COURSE_MAP[id] || id === activeId) return;
+  const prev = activeId;
+  S.langLv = S.langLv || {};
+  if(LEVELS.includes(S.set.level)) S.langLv[prev] = S.set.level;
+  S.set.lang = id;
+  const C = loadCourseData(id);
+  const saved = S.langLv[id];
+  S.set.level = (saved && C.levels.includes(saved)) ? saved : C.levels[0];
+  G_LV = S.set.level === 'ALL' ? C.levels[0] : S.set.level;
+  const a = S.set.ai || (S.set.ai = {});
+  if(!a.sys || isDefaultSys(a.sys)) a.sys = C.sysPrompt || DEF_SYS;
+  saveState();
+  closeAllOverlays();
+  applyCourseChrome();
+  renderLevelChips();
+  renderKana();
+  renderGrammar();
+  renderLib();
+  renderAI();
+  fillAICfg();
+  refreshHome();
+  renderVocab();
+  fillSettings();
+  toast('已切换到「' + C.name + ' · ' + C.native + '」', 1800);
+  console.log('Course switched ·', id, WORDS.length, 'words,', GRAMMAR.length, 'grammar');
+}
+
+/* ============================================================
  *  设置
  * ============================================================ */
 function fillSettings(){
+  const C = activeCourse();
+  $('#setLang').value = activeId;
   $('#setGoal').value = S.set.goal;
-  $('#setLevel').value = S.set.level==='ALL'?'N5':S.set.level;
+  $('#setLevel').value = (S.set.level === 'ALL' || !C.levels.includes(S.set.level)) ? C.levels[0] : S.set.level;
   $('#setTheme').value = S.set.theme;
   $('#setTts').value = S.set.ttsMode || 'online';
   $('#setJlptDate').value = S.set.jlptDate || '';
@@ -2605,30 +2943,40 @@ function fillSettings(){
   $('#setRate').value = S.set.rate;
   $('#setRateVal').textContent = S.set.rate;
   $('#aboutCount').textContent = WORDS.length;
+  const av = $('#aboutVer'); if(av) av.textContent = '语言骚舒者 v' + APP_VERSION;
+  const al = $('#aboutLangs'); if(al) al.textContent = COURSES.length;
 }
 $('#setRate').oninput = ()=> $('#setRateVal').textContent = $('#setRate').value;
-$('#setTtsTest').onclick = ()=> speak('こんにちは。日本語を一緒に勉強しましょう。');
+$('#setTtsTest').onclick = ()=> speak(activeCourse().sample || 'こんにちは。');
 $('#setSave').onclick = ()=>{
+  const newLang = $('#setLang') ? $('#setLang').value : activeId;
   S.set.goal = Math.max(5, Math.min(200, parseInt($('#setGoal').value)||20));
-  S.set.level = $('#setLevel').value;
   S.set.theme = $('#setTheme').value;
   S.set.ttsMode = $('#setTts').value;
   S.set.rate = parseFloat($('#setRate').value)||0.9;
   S.set.jlptDate = ($('#setJlptDate').value||'').trim();
   S.set.defLang = $('#setDefLang').value === 'en' ? 'en' : 'zh';
+  const lv = $('#setLevel').value;
+  if(LEVELS.includes(lv)) S.set.level = lv;
+  if(newLang && newLang !== activeId && COURSE_MAP[newLang]){
+    applyTheme();
+    switchCourse(newLang);
+    toast('设置已保存，已切换到「' + activeCourse().name + '」');
+    return;
+  }
   applyTheme(); saveState(); renderLevelChips(); refreshHome(); toast('设置已保存');
 };
 /* ---------- 导出 / 导入（大词库不会卡死：默认不导出词条，异步生成 + 截断预览 + 原生剪贴板） ---------- */
 let EXPORT_TEXT = '';
 function buildExport(full){
   const o = {
-    ver: S.ver, set: S.set, rec: S.rec, days: S.days, streak: S.streak, lastDay: S.lastDay,
+    ver: S.ver, set: S.set, langLv: S.langLv, rec: S.rec, days: S.days, streak: S.streak, lastDay: S.lastDay,
     kana: S.kana, fav: S.fav, aic: S.aic, chat: S.chat, lastProof: S.lastProof, grammar: S.grammar
   };
   const libs = {};
   Object.keys(S.libs || {}).forEach(function(id){
     const L2 = S.libs[id];
-    const m = { name: L2.name, lv: L2.lv, at: L2.at, n: (L2.rows || []).length };
+    const m = { name: L2.name, lv: L2.lv, lang: libLangOf(L2), at: L2.at, n: (L2.rows || []).length };
     if(full) m.rows = L2.rows;
     libs[id] = m;
   });
@@ -2685,11 +3033,15 @@ $('#btnImport').onclick = function(){
     const merged = {};
     Object.keys(o.libs || {}).forEach(function(id){
       const src = o.libs[id];
-      if(src.rows && src.rows.length){ merged[id] = { name: src.name, lv: src.lv, at: src.at || Date.now(), rows: src.rows }; }
+      if(src.rows && src.rows.length){
+        merged[id] = { name: src.name, lv: src.lv, lang: src.lang || 'ja', at: src.at || Date.now(), rows: src.rows };
+      }
       else if(oldLibs[id]){ merged[id] = oldLibs[id]; }
     });
     o.libs = merged;
     mergeState(o);
+    loadCourseData(S.set.lang || 'ja');
+    applyCourseChrome();
     rebuildWords();
     saveState(); applyTheme(); renderLevelChips(); renderKana(); renderLib(); refreshHome(); fillSettings(); renderAI(); renderVocab(); renderGrammar();
     toast('导入成功：' + WORDS.length + ' 词 / ' + Object.keys(S.rec).length + ' 条学习记录', 3000);
@@ -2699,13 +3051,16 @@ $('#btnReset').onclick = ()=>{
   if(!confirm('确定清空全部学习记录、设置与聊天记录？此操作不可恢复。')) return;
   localStorage.removeItem(LSKEY);
   S = JSON.parse(JSON.stringify(DEFAULT_STATE));
+  loadCourseData('ja');
+  applyCourseChrome();
   rebuildWords(); renderLib(); renderVocab();
   applyTheme(); renderLevelChips(); refreshHome(); fillSettings(); renderAI(); renderKana(); renderGrammar();
   toast('已清空');
 };
 $('#btnAddVocab').onclick = function(){
+  const C = activeCourse();
   const text = ($('#customVocab').value || '').trim();
-  if(!text) return toast('先粘贴词条（表記|かな|释义|词性|等级）');
+  if(!text) return toast('先粘贴词条（' + C.wordCols + '|等级）');
   const byLv = {};
   text.split(/\r?\n/).forEach(function(line){
     const p = line.split('|');
@@ -2716,11 +3071,11 @@ $('#btnAddVocab').onclick = function(){
   let n = 0;
   const before = WORDS.length;
   Object.keys(byLv).forEach(function(lv){
-    libInstall('manual-' + lv.toLowerCase(), '手动导入 · ' + lv, lv, byLv[lv]);
+    libInstall(libPrefix('manual-' + lv.toLowerCase()), '手动导入 · ' + lv, lv, byLv[lv]);
   });
   n = WORDS.length - before;
   if(n){ $('#customVocab').value = ''; toast('已导入 ' + n + ' 个词'); renderVocab(); renderLib(); refreshHome(); }
-  else toast('没有可导入的新词（格式：表記|かな|释义|词性|等级）', 2600);
+  else toast('没有可导入的新词（格式：' + C.wordCols + '|等级）', 2600);
 };
 
 /* ---------------- 主题 ---------------- */
@@ -2744,17 +3099,19 @@ function boot(){
     const ys = y.getFullYear()+'-'+pad(y.getMonth()+1)+'-'+pad(y.getDate());
     if(S.lastDay !== ys && S.streak) { S.streak = 0; saveState(); }
   }
-  applyLibs();          // 把联网 / AI 词库并入词库
+  loadCourseData(S.set.lang || 'ja');   // 装载当前语言：内置词库 + 联网/AI 词库 + 语法 + 等级
+  applyCourseChrome();
   renderLevelChips();
   renderKana();
   renderLib();
   renderAI();
   fillAICfg();
+  fillSettings();
   refreshHome();
   renderGrammar();
   setVocabMode(MODE);
   switchView('home');
-  console.log('JP Master ready ·', WORDS.length, 'words');
+  console.log('语言骚舒者 ready ·', activeId, WORDS.length, 'words,', GRAMMAR.length, 'grammar');
 }
 document.addEventListener('DOMContentLoaded', boot);
 if(document.readyState!=='loading') boot();

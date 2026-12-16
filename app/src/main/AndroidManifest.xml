@@ -22,7 +22,7 @@
     <application
         android:allowBackup="true"
         android:hardwareAccelerated="true"
-        android:label="日本語マスター"
+        android:label="语言骚舒者"
         android:icon="@mipmap/ic_launcher"
         android:roundIcon="@mipmap/ic_launcher_round"
         android:supportsRtl="true"

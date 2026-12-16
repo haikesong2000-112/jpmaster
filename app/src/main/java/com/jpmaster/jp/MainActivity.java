@@ -40,9 +40,10 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 /**
- * 日本語マスター —— 原生壳（只使用 Android 系统 API，零第三方依赖）：
+ * 语言骚舒者（原「日本語マスター」）—— 原生壳（只使用 Android 系统 API，零第三方依赖）：
  *   · WebView 承载单页界面（assets/ui.html；开启 DOM Storage 供前端 localStorage 持久化）
- *   · 语音朗读：优先生成在线语音（下载 mp3 → 本机缓存 → MediaPlayer 播放），失败或关闭时回退系统 TTS
+ *   · 语音朗读：支持 7 种语言（日/西/韩/法/德/俄/意）；优先生成在线语音（下载 mp3 → 本机缓存 → MediaPlayer 播放），
+ *     失败或关闭时回退系统 TTS（按 BCP-47 语言标签切换 Locale，如 ja-JP / es-ES / ko-KR / ru-RU）
  *   · {@code JpApp} JS 桥：speak / speakNet / prefetchTts / stopSpeak、同步 HTTP（get / post）、
  *     openExternal、toast、copyText、getVersion
  *   · 返回键先交给页面 {@code window.__handleBack()} 处理（关闭弹层 / 返回上一视图），未处理时退出
@@ -56,7 +57,6 @@ public class MainActivity extends Activity {
     private WebView web;
     private TextToSpeech tts;
     private boolean ttsReady = false;
-    private boolean jaSupported = true;
     private float ttsRate = 0.9f;
 
     private MediaPlayer player;
@@ -160,10 +160,6 @@ public class MainActivity extends Activity {
                         Log.w(TAG, "TTS init failed");
                         return;
                     }
-                    int r = tts.setLanguage(Locale.JAPANESE);
-                    if (r == TextToSpeech.LANG_MISSING_DATA || r == TextToSpeech.LANG_NOT_SUPPORTED) {
-                        jaSupported = false;
-                    }
                     tts.setSpeechRate(ttsRate);
                     tts.setPitch(1.0f);
                     ttsReady = true;
@@ -174,17 +170,36 @@ public class MainActivity extends Activity {
         }
     }
 
-    private void systemSpeak(final String text) {
-        if (!ttsReady || tts == null || !jaSupported) {
-            runToast(jaSupported ? "语音不可用：请在设置里换用在线语音"
-                    : "系统缺少日语语音包：请在设置里换用在线语音");
+    /** 短语言代码 → 系统 TTS 使用的 BCP-47 标签 */
+    private static String localeTagOf(String lang) {
+        String code = (lang == null) ? "" : lang.trim().toLowerCase();
+        if (code.equals("ja")) return "ja-JP";
+        if (code.equals("ko")) return "ko-KR";
+        if (code.equals("es")) return "es-ES";
+        if (code.equals("fr")) return "fr-FR";
+        if (code.equals("de")) return "de-DE";
+        if (code.equals("ru")) return "ru-RU";
+        if (code.equals("it")) return "it-IT";
+        return code.isEmpty() ? "ja-JP" : code;
+    }
+
+    /** 系统 TTS 朗读：按语言标签切换语音（缺语音包时提示改用在线语音） */
+    private void systemSpeak(final String text, final String langTag) {
+        if (!ttsReady || tts == null) {
+            runToast("语音不可用：请在设置里换用在线语音");
             return;
         }
+        final String tag = (langTag == null || langTag.isEmpty()) ? "ja-JP" : langTag;
         runOnUiThread(new Runnable() {
             @Override public void run() {
                 stopPlayer();
                 try {
                     if (tts == null) return;
+                    int r = tts.setLanguage(Locale.forLanguageTag(tag));
+                    if (r == TextToSpeech.LANG_MISSING_DATA || r == TextToSpeech.LANG_NOT_SUPPORTED) {
+                        runToast("系统缺少该语言的语音包（" + tag + "）：请在系统设置→文字转语音中安装，或换用在线语音");
+                        return;
+                    }
                     tts.setSpeechRate(Math.max(0.3f, Math.min(2.0f, ttsRate)));
                     tts.speak(text, TextToSpeech.QUEUE_FLUSH, null, "jp" + System.currentTimeMillis());
                 } catch (Exception e) {
@@ -196,31 +211,42 @@ public class MainActivity extends Activity {
 
     /* ================= 在线语音（下载 mp3） ================= */
 
-    /** 依次尝试几个免费 TTS 源，下载成功即缓存到 filesDir/tts 并返回文件 */
-    private File fetchTtsFile(String text) {
+    /** 依次尝试几个免费 TTS 源，下载成功即缓存到 filesDir/tts 并返回文件；lang 为 ja / es / ko / fr / de / ru / it */
+    private File fetchTtsFile(String text, String lang) {
         File dir = new File(getFilesDir(), "tts");
         if (!dir.exists()) dir.mkdirs();
 
+        final String langCode = (lang == null || lang.trim().isEmpty()) ? "ja" : lang.trim().toLowerCase();
+
         // 清理：缓存文件超过 400 个时删掉最旧的
         File[] olds = dir.listFiles();
-        if (olds != null && olds.length > 400) {
+        if (olds != null && olds.length > 600) {
             java.util.Arrays.sort(olds, new java.util.Comparator<File>() {
                 public int compare(File a, File b) { return Long.compare(a.lastModified(), b.lastModified()); }
             });
-            for (int i = 0; i < olds.length - 300; i++) olds[i].delete();
+            for (int i = 0; i < olds.length - 400; i++) olds[i].delete();
         }
 
         String enc = enc(text);
-        File out = new File(dir, md5(text) + ".mp3");
+        // 日语沿用旧缓存文件名（复用已有缓存）；其他语言按「语言|文本」区分，避免同形词串音
+        File out = new File(dir, ("ja".equals(langCode) ? md5(text) : md5(langCode + "|" + text)) + ".mp3");
         if (out.exists() && out.length() > 1024) return out;
 
         List<String[]> sources = new ArrayList<>();
-        // 1) 有道词典发音（国内可直连，mp3）
-        sources.add(new String[]{"https://dict.youdao.com/dictvoice?le=jap&audio=" + enc, UA_PC});
-        // 2) 百度翻译 TTS
-        sources.add(new String[]{"https://fanyi.baidu.com/gettts?lan=jap&spd=3&source=web&text=" + enc, UA_PC});
-        // 3) Google Translate TTS
-        sources.add(new String[]{"https://translate.google.com/translate_tts?ie=UTF-8&client=tw-ob&tl=ja&q=" + enc, UA_PC});
+        if ("ja".equals(langCode)) {
+            // 1) 有道词典发音（国内可直连，mp3）
+            sources.add(new String[]{"https://dict.youdao.com/dictvoice?le=jap&audio=" + enc, UA_PC});
+            // 2) 百度翻译 TTS
+            sources.add(new String[]{"https://fanyi.baidu.com/gettts?lan=jap&spd=3&source=web&text=" + enc, UA_PC});
+            // 3) Google Translate TTS
+            sources.add(new String[]{"https://translate.google.com/translate_tts?ie=UTF-8&client=tw-ob&tl=ja&q=" + enc, UA_PC});
+        } else {
+            // 其他语言：Google Translate TTS（两个域名），失败时由调用方回退系统 TTS
+            String tl = ("es".equals(langCode) || "ko".equals(langCode) || "fr".equals(langCode)
+                    || "de".equals(langCode) || "ru".equals(langCode) || "it".equals(langCode)) ? langCode : "en";
+            sources.add(new String[]{"https://translate.google.com/translate_tts?ie=UTF-8&client=tw-ob&tl=" + tl + "&q=" + enc, UA_PC});
+            sources.add(new String[]{"https://translate.googleapis.com/translate_tts?ie=UTF-8&client=gtx&tl=" + tl + "&q=" + enc, UA_PC});
+        }
 
         for (String[] src : sources) {
             byte[] data = httpBytes(src[0], src[1]);
@@ -230,7 +256,7 @@ public class MainActivity extends Activity {
                     fo.write(data);
                     fo.flush();
                     fo.close();
-                    Log.d(TAG, "TTS 下载成功 " + data.length + "B  " + src[0].substring(0, Math.min(46, src[0].length())));
+                    Log.d(TAG, "TTS 下载成功 " + data.length + "B [" + langCode + "]");
                     return out;
                 } catch (Exception e) {
                     Log.w(TAG, "TTS 写缓存失败", e);
@@ -344,21 +370,23 @@ public class MainActivity extends Activity {
     /* ================= 暴露给 JS 的桥 ================= */
     public class Bridge {
 
-        /** 系统 TTS 朗读（兜底用） */
+        /** 系统 TTS 朗读（兜底用）：lang 为 BCP-47 标签，如 ja-JP / es-ES */
         @JavascriptInterface
         public void speak(String text, String lang, double rate) {
             if (text == null || text.trim().isEmpty()) return;
             ttsRate = (float) rate;
             speakSeq.incrementAndGet();     // 作废线上的在线语音请求
-            systemSpeak(text);
+            systemSpeak(text, (lang == null || lang.trim().isEmpty()) ? "ja-JP" : lang.trim());
         }
 
-        /** 在线语音：下载 mp3 → 播放；失败自动回退系统 TTS */
+        /** 在线语音：下载 mp3 → 播放；失败自动回退系统 TTS。lang 为 ja / es / ko / fr / de / ru / it */
         @JavascriptInterface
-        public void speakNet(final String text, final double rate) {
+        public void speakNet(final String text, final double rate, final String lang) {
             if (text == null || text.trim().isEmpty()) return;
             final String txt = text.trim();
             final float r = (float) rate;
+            final String langCode = (lang == null || lang.trim().isEmpty()) ? "ja" : lang.trim().toLowerCase();
+            final String tag = localeTagOf(langCode);
             ttsRate = r;
             // 1) 立刻作废之前所有未播放的请求 + 掐掉正在播的音频
             final int seq = speakSeq.incrementAndGet();
@@ -374,12 +402,12 @@ public class MainActivity extends Activity {
             pool.execute(new Runnable() {
                 @Override public void run() {
                     if (seq != speakSeq.get()) return;
-                    File f = fetchTtsFile(txt);
+                    File f = fetchTtsFile(txt, langCode);
                     if (seq != speakSeq.get()) return;
                     if (f != null) playLocal(f, r, seq);
                     else {
-                        Log.w(TAG, "在线语音失败，回退系统 TTS");
-                        if (seq == speakSeq.get()) systemSpeak(txt);
+                        Log.w(TAG, "在线语音失败，回退系统 TTS [" + langCode + "]");
+                        if (seq == speakSeq.get()) systemSpeak(txt, tag);
                     }
                 }
             });
@@ -392,7 +420,7 @@ public class MainActivity extends Activity {
             final String txt = text.trim();
             pool.execute(new Runnable() {
                 @Override public void run() {
-                    File f = fetchTtsFile(txt);
+                    File f = fetchTtsFile(txt, "ja");
                     if (f == null) runToast("下载语音失败（检查网络）");
                 }
             });
@@ -546,7 +574,7 @@ public class MainActivity extends Activity {
 
         @JavascriptInterface
         public String getVersion() {
-            return "1.9";
+            return "2.0";
         }
 
     }

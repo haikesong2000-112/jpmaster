@@ -239,6 +239,57 @@ public class MainActivity extends Activity {
 
     /* ================= 在线语音（下载 mp3） ================= */
 
+    /**
+     * 离线字母发音：APK 内置全部字母表字符的 mp3（assets/letter_audio/<lang>/<md5(lang|text)>.mp3），
+     * 点击字母时可直接本地播放（毫秒级、不依赖网络，解决字母点击延迟与个别字母不发音）。
+     * 首次使用时把资源复制到 filesDir/tts/letter_*.mp3 缓存；不存在则返回 null 走在线 / 系统 TTS。
+     */
+    private File extractLetterAsset(String text, String langCode) {
+        if (text == null || text.isEmpty() || text.length() > 4) return null;
+        final String key = md5(langCode + "|" + text);
+        final String assetPath = "letter_audio/" + langCode + "/" + key + ".mp3";
+        InputStream in = null;
+        try {
+            try { in = getAssets().open(assetPath); } catch (Exception e) { return null; }
+            File dir = new File(getFilesDir(), "tts");
+            if (!dir.exists()) dir.mkdirs();
+            File out = new File(dir, "letter_" + key + ".mp3");
+            if (isUsableAudioFile(out)) return out;
+            File tmp = new File(dir, out.getName() + ".part" + System.nanoTime());
+            try {
+                FileOutputStream fo = new FileOutputStream(tmp);
+                byte[] buf = new byte[4096];
+                int n;
+                while ((n = in.read(buf)) > 0) fo.write(buf, 0, n);
+                fo.flush();
+                fo.close();
+                if (!tmp.renameTo(out)) {
+                    out.delete();
+                    if (!tmp.renameTo(out)) {
+                        java.io.FileInputStream fi = new java.io.FileInputStream(tmp);
+                        FileOutputStream fo2 = new FileOutputStream(out);
+                        byte[] b2 = new byte[4096];
+                        int m;
+                        while ((m = fi.read(b2)) > 0) fo2.write(b2, 0, m);
+                        fo2.flush();
+                        fo2.close();
+                        fi.close();
+                        tmp.delete();
+                    }
+                }
+                return isUsableAudioFile(out) ? out : null;
+            } catch (Exception e) {
+                Log.w(TAG, "extractLetterAsset write fail", e);
+                try { tmp.delete(); } catch (Exception ignored) {}
+                return null;
+            }
+        } catch (Exception e) {
+            return null;
+        } finally {
+            if (in != null) { try { in.close(); } catch (Exception ignored) {} }
+        }
+    }
+
     /** 检查缓存文件是否完整可播（文件头为音频格式且体积合理） */
     private boolean isUsableAudioFile(File f) {
         if (f == null || !f.exists() || f.length() <= 1024) return false;
@@ -545,6 +596,41 @@ public class MainActivity extends Activity {
             systemSpeak(sanitizeTtsText(text), (lang == null || lang.trim().isEmpty()) ? "ja-JP" : lang.trim());
         }
 
+        /**
+         * 字母 / 假名离线即时发音：优先播放 APK 内置音频（assets/letter_audio），
+         * 毫秒级响应且不依赖网络；未内置的字符回退在线语音 → 系统 TTS。
+         */
+        @JavascriptInterface
+        public void speakLetter(final String text, final String lang, final double rate) {
+            if (text == null || text.trim().isEmpty()) return;
+            final String txt = sanitizeTtsText(text);
+            if (txt.isEmpty()) return;
+            final float r = (float) rate;
+            final String langCode = (lang == null || lang.trim().isEmpty()) ? "ja" : lang.trim().toLowerCase();
+            final String tag = localeTagOf(langCode);
+            ttsRate = r;
+            final int seq = speakSeq.incrementAndGet();
+            runOnUiThread(new Runnable() {
+                @Override public void run() {
+                    stopPlayer();
+                    if (tts != null) { try { tts.stop(); } catch (Exception ignored) {} }
+                }
+            });
+            pool.execute(new Runnable() {
+                @Override public void run() {
+                    if (seq != speakSeq.get()) return;
+                    File f = extractLetterAsset(txt, langCode);
+                    if (seq != speakSeq.get()) return;
+                    if (f != null) { playLocal(f, r, seq, txt, tag); return; }
+                    // 兜底：内置资源缺失时走在线语音，再失败回退系统 TTS
+                    File g = fetchTtsFile(txt, langCode, seq);
+                    if (seq != speakSeq.get()) return;
+                    if (g != null) playLocal(g, r, seq, txt, tag);
+                    else if (seq == speakSeq.get()) systemSpeak(txt, tag);
+                }
+            });
+        }
+
         /** 在线语音：下载 mp3 → 播放；失败自动回退系统 TTS。lang 为 ja / es / ko / fr / de / ru / it */
         @JavascriptInterface
         public void speakNet(final String text, final double rate, final String lang) {
@@ -569,7 +655,8 @@ public class MainActivity extends Activity {
             pool.execute(new Runnable() {
                 @Override public void run() {
                     if (seq != speakSeq.get()) return;
-                    File f = fetchTtsFile(txt, langCode, seq);
+                    File f = extractLetterAsset(txt, langCode);      // 字母 / 假名字符直接命中内置音频，无需联网
+                    if (f == null) f = fetchTtsFile(txt, langCode, seq);
                     if (seq != speakSeq.get()) return;
                     if (f != null) playLocal(f, r, seq, txt, tag);
                     else {
@@ -764,7 +851,7 @@ public class MainActivity extends Activity {
 
         @JavascriptInterface
         public String getVersion() {
-            return "2.2";
+            return "2.3";
         }
 
     }

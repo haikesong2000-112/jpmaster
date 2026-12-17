@@ -1,8 +1,8 @@
 {
   "name": "jpmaster",
-  "version": "2.2.0",
+  "version": "2.3.0",
   "private": true,
-  "description": "语言骚舒者（LangMaster）— 零第三方依赖的七国语言离线学习 Android App：日语 / 西班牙语 / 韩语 / 法语 / 德语 / 俄语 / 意大利语，FSRS / SM-2 遗忘曲线、语法练习、考试倒计时、官方词库与 AI 老师",
+  "description": "语言骚舒者（LangMaster）— 零第三方依赖的七国语言离线学习 Android App：日语 / 西班牙语 / 韩语 / 法语 / 德语 / 俄语 / 意大利语，内置离线字母发音、FSRS / SM-2 遗忘曲线、语法练习、考试倒计时、权威扩展词库与 AI 老师",
   "license": "MIT",
   "repository": {
     "type": "git",

@@ -76,6 +76,22 @@ function speak(text){
     }catch(e){}
   }
 }
+/* 字母 / 假名即时发音：优先走原生 speakLetter（APK 内置离线音频，点击即响，无网络延迟、不会漏读）；
+   原生桥不可用时回退到普通 speak（浏览器预览 / 旧版本）。 */
+function speakLetter(ch){
+  const mode = S.set.ttsMode || 'off';
+  if(mode === 'off') return;
+  const t = String(ch || '').trim();
+  if(!t) return;
+  const C = activeCourse();
+  if(BRIDGE && BRIDGE.speakLetter){
+    try{ BRIDGE.speakLetter(t, C.ttsNet || 'ja', S.set.rate); return; }catch(e){}
+  }
+  if(BRIDGE && mode === 'online' && BRIDGE.speakNet){
+    try{ BRIDGE.speakNet(t, S.set.rate, C.ttsNet || 'ja'); return; }catch(e){}
+  }
+  speak(t);
+}
 function openExternal(url){
   if(BRIDGE && BRIDGE.openExternal){ try{ BRIDGE.openExternal(url); return; }catch(e){} }
   window.open(url,'_blank');
@@ -1173,7 +1189,7 @@ function renderKana(){
   $$('#kanaGrid .kana-cell[data-k]').forEach(function(el){
     el.onclick = function(){
       el.classList.add('hot');
-      speak(el.dataset.k);
+      speakLetter(el.dataset.k);
       const key = kanaKey(el.dataset.k);
       const st = S.kana[key] || (S.kana[key] = { r:0, w:0 });
       st.r++; saveState();
@@ -1209,12 +1225,12 @@ function kqNew(){
     if(ok) st.r++; else st.w++;
     saveState(); bump('k',1);
     $('#kqStat').textContent = `已答 ${KQ.total} 题 · 正确率 ${Math.round(KQ.right/KQ.total*100)}%`;
-    speak(KQ.q.k);
+    speakLetter(KQ.q.k);
     setTimeout(kqNew, ok?600:1200);
   });
 }
 $('#kqStart').onclick = ()=>{ KQ.right=0; KQ.total=0; $('#kqStat').textContent=''; kqNew(); };
-$('#kqSpeak').onclick = ()=>{ if(KQ.q) speak(KQ.q.k); };
+$('#kqSpeak').onclick = ()=>{ if(KQ.q) speakLetter(KQ.q.k); };
 
 /* ============================================================
  *  语法学习模块（离线，按当前课程加载）
@@ -1754,16 +1770,96 @@ const OFFICIAL_WORDLISTS = {
 };
 const OFFICIAL_CACHE = {};
 let OFFICIAL_BUSY = false;
+function ghMirrorUrls(file){
+  return [
+    'https://fastly.jsdelivr.net/gh/haikesong2000-112/jpmaster@main/' + file,
+    'https://gcore.jsdelivr.net/gh/haikesong2000-112/jpmaster@main/' + file,
+    'https://cdn.jsdelivr.net/gh/haikesong2000-112/jpmaster@main/' + file,
+    'https://raw.githubusercontent.com/haikesong2000-112/jpmaster/main/' + file,
+    'https://ghproxy.net/https://raw.githubusercontent.com/haikesong2000-112/jpmaster/main/' + file
+  ];
+}
 function officialWordlistUrls(C){
   const info = OFFICIAL_WORDLISTS[C.id]; if(!info) return [];
-  const f = info.file;
-  return [
-    'https://fastly.jsdelivr.net/gh/haikesong2000-112/jpmaster@main/' + f,
-    'https://gcore.jsdelivr.net/gh/haikesong2000-112/jpmaster@main/' + f,
-    'https://cdn.jsdelivr.net/gh/haikesong2000-112/jpmaster@main/' + f,
-    'https://raw.githubusercontent.com/haikesong2000-112/jpmaster/main/' + f,
-    'https://ghproxy.net/https://raw.githubusercontent.com/haikesong2000-112/jpmaster/main/' + f
-  ];
+  return ghMirrorUrls(info.file);
+}
+
+/* ---------- 权威扩展大词库（英文 / 中文释义 · 数千词；数据由上游权威开源词典整理） ---------- */
+const RICH_WORDLISTS = {
+  es: { file: 'wordlists/rich/es.json', total: 6000, meaningLang: 'en', label: '高频 6,000 词 · 英文释义', source: 'noe/SpanishDictionaryCreator（高频词表）' },
+  ko: { file: 'wordlists/rich/ko.json', total: 4027, meaningLang: 'zh', label: '延世韩国语 1–6 册 4,000+ 词 · 中英对照', source: 'Open Yonsei Korean Vocabulary（CC BY-SA 3.0）' },
+  fr: { file: 'wordlists/rich/fr.json', total: 6000, meaningLang: 'en', label: '高频 6,000 词 · 英文释义', source: 'FrequencyWords + Wiktionary（fr→en）' },
+  de: { file: 'wordlists/rich/de.json', total: 5001, meaningLang: 'en', label: 'Goethe A1–B2 约 5,000 词 · 英文释义', source: 'Goethe-Institut Wortliste（经 deutsch-karten）' },
+  ru: { file: 'wordlists/rich/ru.json', total: 5900, meaningLang: 'en', label: 'OpenRussian 5,900 词 · 英文释义', source: 'OpenRussian.org（CC BY-SA 4.0）' },
+  it: { file: 'wordlists/rich/it.json', total: 3170, meaningLang: 'en', label: '高频 3,170 词 · 英文释义', source: 'tomcumming/italian-vocab（MIT · subtlex-it + FreeDict）' }
+};
+const RICH_CACHE = {};
+let RICH_BUSY = false;
+function renderRichSources(){
+  const C = activeCourse();
+  const box = $('#richLibList');
+  if(!box) return;
+  const info = RICH_WORDLISTS[C.id];
+  if(!info){ box.innerHTML = ''; return; }
+  let installed = 0, any = false;
+  C.levels.forEach(function(lv){
+    const L = S.libs[libPrefix('rich-' + lv.toLowerCase())];
+    if(L){ any = true; installed += (L.rows || []).length; }
+  });
+  let html = '<button class="btn lib-all" data-rich="ALL">' + (any ? '⬇ 更新权威扩展词库（' : '⬇ 一键下载权威扩展词库（') + esc(C.name) + ' · ' + info.total + ' 词）</button>';
+  html += '<div class="hint">' + esc(info.label) + ' · 来源：' + esc(info.source) + (info.meaningLang === 'en' ? '；英文释义可在已安装词库点「🤖 全部译完」用 AI 译成中文（也可在设置把释义语言切到英文）' : '；中文释义') + '。</div>';
+  if(any) html += '<div class="hint">已导入权威扩展词库 <b>' + installed + '</b> 词；按等级拆分为独立词库，可在下方「已安装」中查看或删除。</div>';
+  box.innerHTML = html;
+  box.querySelectorAll('[data-rich]').forEach(function(b){
+    b.onclick = function(){ libDownloadRich(); };
+  });
+}
+async function libDownloadRich(){
+  const C = activeCourse();
+  const info = RICH_WORDLISTS[C.id];
+  if(!info) return;
+  if(RICH_BUSY) return toast('正在下载权威扩展词库，请稍候…');
+  RICH_BUSY = true;
+  try{
+    let data = RICH_CACHE[C.id];
+    if(!data){
+      toast('下载权威扩展词库（约 ' + info.total + ' 词）…', 2200);
+      const urls = ghMirrorUrls(info.file);
+      let raw = null;
+      for(let i = 0; i < urls.length; i++){
+        const txt = await libFetchText(urls[i]);
+        if(txt && String(txt).trim().charAt(0) === '{'){ raw = txt; break; }
+      }
+      if(!raw) throw new Error('下载失败（五个镜像均不可用，请检查网络后重试）');
+      try{ data = JSON.parse(raw); }catch(e){ throw new Error('词库文件不是合法 JSON'); }
+      if(!data || !Array.isArray(data.rows) || !data.rows.length) throw new Error('词库文件内容为空或格式不符');
+      RICH_CACHE[C.id] = data;
+    }
+    const byLv = {};
+    data.rows.forEach(function(r){
+      if(!Array.isArray(r) || r.length < 4) return;
+      const lv = String(r[4] || '').trim().toUpperCase();
+      if(!C.levels.includes(lv)) return;
+      const w = String(r[0] || '').trim(), kana = String(r[1] || '').trim(), mean = String(r[2] || '').trim(), pos = String(r[3] || '其他').trim() || '其他';
+      if(!w || !mean) return;
+      (byLv[lv] = byLv[lv] || []).push([w, kana, mean, pos]);
+    });
+    let sum = 0; const parts = [];
+    C.levels.forEach(function(lv){
+      const rows = byLv[lv]; if(!rows || !rows.length) return;
+      const id = libPrefix('rich-' + lv.toLowerCase());
+      libInstall(id, '权威扩展 · ' + lv, lv, rows);
+      sum += rows.length; parts.push(lv + ' ' + rows.length);
+    });
+    if(!sum) throw new Error('没有解析出可用的扩展词条');
+    renderLib(); refreshHome(); renderVocab();
+    toast('✅ 已导入权威扩展词库 ' + sum + ' 词（' + parts.join(' / ') + '）', 4200);
+  }catch(e){
+    toast('失败：' + e.message, 4600);
+  }finally{
+    RICH_BUSY = false;
+    renderRichSources();
+  }
 }
 function officialRowsFor(data, lv){
   if(!data || !Array.isArray(data.rows)) return [];
@@ -2431,6 +2527,7 @@ function aiTranslateLib(id){ return aiTranslateLibs([id]); }
 function renderLib(){
   const C = activeCourse();
   renderOfficialSources();
+  renderRichSources();
   /* 统计 */
   const byLv = {};
   WORDS.forEach(function(w){ byLv[w.lv] = (byLv[w.lv] || 0) + 1; });
@@ -3056,6 +3153,22 @@ function applyCourseChrome(){
   const isJa = C.id === 'ja';
   const setText = function(sel, txt){ const el = $(sel); if(el) el.textContent = txt; };
   const setDisp = function(sel, on){ const el = $(sel); if(el) el.style.display = on ? '' : 'none'; };
+  /* 主题强调色随学习语言切换，让每门语言有独立的视觉气质 */
+  const ACCENTS = {
+    ja: { acc: '#ff5d73', acc2: '#ff9a8b' },
+    es: { acc: '#ee8a2c', acc2: '#ffc078' },
+    ko: { acc: '#22a7e0', acc2: '#7dd3fc' },
+    fr: { acc: '#6377ff', acc2: '#9aa8ff' },
+    de: { acc: '#c79a1e', acc2: '#f0c75e' },
+    ru: { acc: '#9a6bff', acc2: '#c4a6ff' },
+    it: { acc: '#27b36a', acc2: '#7be3a8' }
+  };
+  const ac = ACCENTS[C.id] || ACCENTS.ja;
+  document.documentElement.style.setProperty('--acc', ac.acc);
+  document.documentElement.style.setProperty('--acc2', ac.acc2);
+  document.documentElement.style.setProperty('--jp', ac.acc);
+  const themeMeta = document.querySelector('meta[name=theme-color]');
+  if(themeMeta) themeMeta.setAttribute('content', S.set.theme === 'light' ? '#f4f6fa' : '#0b0d12');
   document.title = '语言骚舒者 · 七国语言学习';
   setText('#brandLogo', C.logo || '语');
   setText('#brandName', '语言骚舒者');
@@ -3087,10 +3200,13 @@ function applyCourseChrome(){
     setDisp('#nonJaLibHint', !isJa);
     if(!isJa){
       const info = OFFICIAL_WORDLISTS[C.id];
-      nj.innerHTML = '<div class="row-between"><b>🌐 ' + esc(C.name) + ' 官方推荐词库</b><span class="pill">' + (info ? info.total + ' 词 · ' + info.perLevel + ' 词/级' : '扩展词库') + '</span></div>'
+      nj.innerHTML = '<div class="row-between"><b>🌐 ' + esc(C.name) + ' 官方推荐词库（中文校准）</b><span class="pill">' + (info ? info.total + ' 词 · ' + info.perLevel + ' 词/级' : '扩展词库') + '</span></div>'
         + '<div id="officialLibList" class="lib-list" style="margin-top:8px"></div>'
-        + '<div class="hint" style="margin-top:8px">内置词库已包含 ' + esc(C.name) + ' ' + esc(C.levelDesc) + ' 基础词汇。也可以用下方 <b>🤖 AI 生成词库</b>、<b>📋 粘贴导入</b> 或 <b>🔗 自定义链接导入</b> 扩充；每行格式：<code>' + esc(C.wordCols) + '|等级</code>，例：<code>' + esc(C.genExample) + '|' + esc(C.levels[0]) + '</code>。</div>';
+        + '<div class="row-between" style="margin-top:14px"><b>📚 权威扩展大词库</b><span class="pill">' + (RICH_WORDLISTS[C.id] ? RICH_WORDLISTS[C.id].total + ' 词 · 权威开源词典' : '数千词') + '</span></div>'
+        + '<div id="richLibList" class="lib-list" style="margin-top:8px"></div>'
+        + '<div class="hint" style="margin-top:8px">官方推荐词库为中文校准 200 词；权威扩展大词库由上游权威开源词典整理（如延世韩国语词表、Goethe-Institut 词表、OpenRussian、Wiktionary、FrequencyWords 等），词汇量数千，部分为英文释义（可下载后用「🤖 全部译完」AI 译成中文，或在设置把释义语言切到英文）。也可以用下方 <b>🤖 AI 生成词库</b>、<b>📋 粘贴导入</b> 或 <b>🔗 自定义链接导入</b> 扩充。</div>';
       renderOfficialSources();
+      renderRichSources();
     } else {
       nj.innerHTML = '';
     }

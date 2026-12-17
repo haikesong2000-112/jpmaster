@@ -171,14 +171,14 @@ test('课程注册表：7 门语言齐全且元数据完整', () => {
   }
 });
 
-test('非日语课程：词库 50 词、五列格式、等级分布与去重', () => {
+test('非日语课程：词库 100 词、五列格式、等级分布与去重', () => {
   const courses = courseList().filter((c) => EXTRA_IDS.includes(c.id));
   assert.equal(courses.length, 6);
   for (const c of courses) {
     const where = `课程 ${c.id}`;
     const rule = SCRIPT_RULES[c.script];
     const lines = String(c.vocabRaw || '').trim().split(/\r?\n/);
-    assert.equal(lines.length, 50, `${where} 内置词库应为 50 词`);
+    assert.equal(lines.length, 100, `${where} 内置词库应为 100 词`);
     const seen = new Set();
     const byLv = {};
     lines.forEach((line, i) => {
@@ -197,7 +197,7 @@ test('非日语课程：词库 50 词、五列格式、等级分布与去重', (
       assert.equal(seen.has(key), false, `${at} 词条重复`);
       seen.add(key);
     });
-    assert.deepEqual(byLv, { A1: 10, A2: 10, B1: 10, B2: 10, C1: 10 }, `${where} 等级分布应为每级 10 词`);
+    assert.deepEqual(byLv, { A1: 20, A2: 20, B1: 20, B2: 20, C1: 20 }, `${where} 等级分布应为每级 20 词`);
   }
 });
 
@@ -274,10 +274,10 @@ test('字母表数据：每个课程的字母表行结构完整，假名/字母�
   assert.ok(totalCells >= 230, '全部课程字母表格子数合计应不少于 230 个');
 });
 
-test('全部课程汇总：内置 721 词、182 条语法', () => {
+test('全部课程汇总：内置 1021 词、182 条语法', () => {
   const courses = courseList();
   const words = courses.reduce((n, c) => n + String(c.vocabRaw || '').trim().split(/\r?\n/).length, 0);
   const grammar = courses.reduce((n, c) => n + (c.grammar || []).length, 0);
-  assert.equal(words, 421 + 6 * 50);
+  assert.equal(words, 421 + 6 * 100);
   assert.equal(grammar, 92 + 6 * 15);
 });

@@ -58,6 +58,9 @@ export const COURSE_SCRIPTS = [
   'data_courses.js',
 ];
 
+/** ui.html 中全部前端脚本的加载顺序 */
+export const APP_SCRIPTS = ['md.js', 'scheduler.js', 'lib-core.js', ...COURSE_SCRIPTS, 'app.js'];
+
 /** 在同一个沙箱里按顺序加载全部课程数据脚本，返回 window（含 COURSES 注册表） */
 export function loadCourses() {
   const window = {};

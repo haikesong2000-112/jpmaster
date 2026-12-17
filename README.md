@@ -2,7 +2,7 @@
 
 [![Build Debug APK](https://github.com/haikesong2000-112/jpmaster/actions/workflows/build-from-zip.yml/badge.svg?branch=main)](https://github.com/haikesong2000-112/jpmaster/actions/workflows/build-from-zip.yml)
 [![CI](https://github.com/haikesong2000-112/jpmaster/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/haikesong2000-112/jpmaster/actions/workflows/ci.yml)
-[![Latest APK](https://img.shields.io/badge/APK-v2.2-ff6b6b?logo=android&logoColor=white)](https://github.com/haikesong2000-112/jpmaster/releases/tag/apk-latest)
+[![Latest APK](https://img.shields.io/badge/APK-v2.3-ff6b6b?logo=android&logoColor=white)](https://github.com/haikesong2000-112/jpmaster/releases/tag/apk-latest)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 ![Android 5.0+](https://img.shields.io/badge/Android-5.0%2B%20(API%2021%2B)-3ddc84?logo=android&logoColor=white)
 
@@ -16,15 +16,17 @@
 - **复习队列上限与顺延提示**：到期词按 `due` 排序，每日复习上限可配（默认 60），超出上限的到期词明确提示并顺延，不会被静默截断。
 - **语法练习**：语法页新增「🖊 语法练习」与「🔥 易错特训」——释义 / 句型 / 结构用法 / 用法辨析 / 例句辨析 5 种题型，即时解析、正确率统计、错题回顾与只练错题；错题同步进入 AI 易错上下文。
 - **考试倒计时（7 门语言）**：日语 JLPT 自动按官方 7 月 / 12 月第一个周日计算；DELE / TOPIK / DELF-DALF / Goethe-TestDaF / ТРКИ / CILS-CELI 在设置中按报名场次填写日期，首页倒计时卡显示剩余天数、备考进度与阶段提示。
-- **官方推荐词库**：日语在线 eggrolls 一万词；西班牙语 / 韩语 / 法语 / 德语 / 俄语 / 意大利语提供仓库托管的官方推荐词库（每语言 200 词，A1–C1 每级 40 词，含 100 个新增高频词，词库页一键下载 / 更新）。
-- **AI 遗忘数据闭环**：AI 上下文自动携带当前语言的词库统计、**易错单词（错误 / 遗忘次数、间隔）与易错语法**，支持「🎯 易错词特训」；AI 生成词库有结构校验 + 失败重试 + 快照回滚。
+- **字母表发音（离线即时）**：7 门语言的字母 / 假名 / 谚文字母共 **387 个字符全部内置离线音频**（`assets/letter_audio`），点击字母表或字母测验由原生 `speakLetter` 直接播放本地 mp3——毫秒级响应、不依赖网络、不会漏读。
+- **权威扩展大词库**：日语在线 eggrolls 一万词；其他 6 门语言除 200 词中文校准「官方推荐词库」外，新增**权威扩展大词库**（每语言 3,000–6,000 词，合计约 30,000 词）：延世韩国语词表（中文）、Goethe-Institut A1–B2、OpenRussian、Wiktionary + FrequencyWords、SpanishDictionaryCreator、subtlex-it + FreeDict；词库页一键下载，英文释义可用 AI 译中文。
+- **UI 视觉升级 & 底部版权**：每门语言独立动态强调色，玻璃拟态顶栏 / 底栏、渐变封面、图标气泡快速入口、微动效与宽屏适配；全部页面底部标注 `© 2026 haikesong2000-112（语言骚舒者 / LangMaster）· MIT License`。
 - **发音稳定性**：在线语音优先有道词典发音源（7 种语言实测可用）；缓存原子写入 + 文件头校验 + 损坏自动重下；MediaPlayer 失败自动回退系统 TTS，系统 TTS 支持语言代码回退。
+- **AI 遗忘数据闭环**：AI 上下文自动携带当前语言的词库统计、**易错单词（错误 / 遗忘次数、间隔）与易错语法**，支持「🎯 易错词特训」；AI 生成词库有结构校验 + 失败重试 + 快照回滚。
 - **安全**：v2.1 起签名密钥与密码**不再进入仓库**，CI 通过 GitHub Actions Secrets 注入私有签名；API Key 经 Android Keystore AES-GCM 加密保存、不随备份导出；桌面自动化脚本不再自动覆盖自身，令牌存 Windows 凭据管理器。
 - **原生壳零依赖**：一个 Java 文件承载 WebView、多语言在线语音 / 系统 TTS、HTTP 桥与安全存储桥；前端为单页 HTML/CSS/JS，所有数据内置在 APK，断网也能学。
 - **Gradle Wrapper + 云构建**：仓库自带 `gradlew`（Gradle 8.5），GitHub Actions 自动编译并发布 APK 到 Release `apk-latest`。
 
-> 当前版本：**v2.2**（`versionCode 12` / `versionName "2.2"`）。包名仍为 `com.jpmaster.jp`。
-> 签名密钥在 v2.1 已轮换：v1.9 / v2.0 使用的密钥曾随仓库公开，已作废；从旧版升级到 v2.1+ **需先卸载旧版一次**（建议先在旧版导出学习进度 JSON，安装后导入）。v2.1 → v2.2 及后续版本保持同一私有签名，可直接覆盖升级。
+> 当前版本：**v2.3**（`versionCode 13` / `versionName "2.3"`）。包名仍为 `com.jpmaster.jp`。
+> 签名密钥在 v2.1 已轮换：v1.9 / v2.0 使用的密钥曾随仓库公开，已作废；从旧版升级到 v2.1+ **需先卸载旧版一次**（建议先在旧版导出学习进度 JSON，安装后导入）。v2.1 → v2.2 → v2.3 及后续版本保持同一私有签名，可直接覆盖升级。
 
 ## 目录
 
@@ -47,19 +49,20 @@
 
 ## 支持的语言
 
-| 语言 | 代码 | 等级体系 | 内置词库 | 官方推荐词库（在线） | 内置语法 | 字母表 / 发音表 |
-| --- | --- | --- | --- | --- | --- | --- |
-| 🇯🇵 日语（日本語） | `ja` | JLPT N5 → N1 | 421 词 | eggrolls JLPT 一万词（中文释义 + 例句 + 声调 + 真题频次）、elzup 英文词表 | 92 条 | 平假名 / 片假名 × 清音 / 浊音 / 拗音 |
-| 🇪🇸 西班牙语（Español） | `es` | CEFR A1 → C1 | 100 词 | `wordlists/es.json` · 200 词（A1–C1 每级 40） | 15 条 | 27 个字母 + 常见双写（ch / ll / rr） |
-| 🇰🇷 韩语（한국어） | `ko` | CEFR A1 → C1 | 100 词 | `wordlists/ko.json` · 200 词 | 15 条 | 谚文辅音（松音 / 送气音）与元音 |
-| 🇫🇷 法语（Français） | `fr` | CEFR A1 → C1 | 100 词 | `wordlists/fr.json` · 200 词 | 15 条 | 26 个字母及法语读音 |
-| 🇩🇪 德语（Deutsch） | `de` | CEFR A1 → C1 | 100 词 | `wordlists/de.json` · 200 词 | 15 条 | 26 个字母 + 变元音 ä ö ü + ß |
-| 🇷🇺 俄语（Русский） | `ru` | CEFR A1 → C1 | 100 词 | `wordlists/ru.json` · 200 词 | 15 条 | 33 个西里尔字母（含读音提示） |
-| 🇮🇹 意大利语（Italiano） | `it` | CEFR A1 → C1 | 100 词 | `wordlists/it.json` · 200 词 | 15 条 | 21 个本土字母 + 5 个外来字母 |
-| **合计** | 7 门 | — | **1021 词** | 6 语言官方词库各 200 词（合计 1200 词，另含日语在线词表） | **182 条** | 7 套字母表 |
+| 语言 | 代码 | 等级体系 | 内置词库 | 官方推荐词库（中文 200 词） | 权威扩展大词库（在线） | 内置语法 | 字母表 / 发音表 |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| 🇯🇵 日语（日本語） | `ja` | JLPT N5 → N1 | 421 词 | eggrolls JLPT 一万词（含例句 / 声调 / 频次）、elzup 英文词表 | —（日语在线词表已约 10,600 词） | 92 条 | 平假名 / 片假名 × 清音 / 浊音 / 拗音（内置离线音频） |
+| 🇪🇸 西班牙语（Español） | `es` | CEFR A1 → C1 | 100 词 | `wordlists/es.json` · 200 词（每级 40） | 6,000 词 · 英文 · SpanishDictionaryCreator 高频 | 15 条 | 27 个字母 + 常见双写（内置离线音频） |
+| 🇰🇷 韩语（한국어） | `ko` | CEFR A1 → C1 | 100 词 | `wordlists/ko.json` · 200 词 | 4,027 词 · **中文**+英文 · 延世韩国语 1–6 册（CC BY-SA 3.0） | 15 条 | 谚文辅音（松音 / 送气音）与元音（内置离线音频） |
+| 🇫🇷 法语（Français） | `fr` | CEFR A1 → C1 | 100 词 | `wordlists/fr.json` · 200 词 | 6,000 词 · 英文 · FrequencyWords + Wiktionary | 15 条 | 26 个字母及法语读音（内置离线音频） |
+| 🇩🇪 德语（Deutsch） | `de` | CEFR A1 → C1 | 100 词 | `wordlists/de.json` · 200 词 | 5,001 词 · 英文 · Goethe-Institut A1–B2（经 deutsch-karten） | 15 条 | 26 个字母 + 变元音 ä ö ü + ß（内置离线音频） |
+| 🇷🇺 俄语（Русский） | `ru` | CEFR A1 → C1 | 100 词 | `wordlists/ru.json` · 200 词 | 5,900 词 · 英文 · OpenRussian（CC BY-SA 4.0） | 15 条 | 33 个西里尔字母（内置离线音频） |
+| 🇮🇹 意大利语（Italiano） | `it` | CEFR A1 → C1 | 100 词 | `wordlists/it.json` · 200 词 | 3,170 词 · 英文 · subtlex-it + FreeDict（MIT） | 15 条 | 21 个本土字母 + 5 个外来字母（内置离线音频） |
+| **合计** | 7 门 | — | **1021 词** | 6 语言各 200 词（另含日语在线词表） | **约 30,000 词**（6 语言扩展词库） | **182 条** | 7 套字母表 · 387 个字符离线发音 |
 
 - 日语词库：N5 91 / N4 76 / N3 84 / N2 90 / N1 80；新增 6 门语言离线内置均为 A1–C1 **每级 20 词（共 100 词）**。
-- **官方推荐词库**（其他 6 门语言）：`wordlists/<lang>.json` 每语言 200 词（A1–C1 每级 40 词），包含该语言全部内置 100 词 + **100 个新增高频词**，词库页可「一键导入全部」或按等级下载，下载后该语言词库扩充为 200 词；来源：参照开放高频词表（hermitdave/FrequencyWords）与 CEFR 常用词范围整理，并人工校准中文释义、词性与读音规范。
+- **官方推荐词库**（其他 6 门语言）：`wordlists/<lang>.json` 每语言 200 词（A1–C1 每级 40 词），包含该语言全部内置 100 词 + **100 个新增高频词**，中文释义；词库页可「一键导入全部」或按等级下载。
+- **权威扩展大词库**（其他 6 门语言）：`wordlists/rich/<lang>.json`，每语言 3,000–6,000 词（合计约 30,000 词），由上游权威开源词典整理而成（来源与许可写入文件元数据并在词库页展示）；韩语为中文释义（附英文），其余为英文释义（可用「🤖 全部译完」AI 译成中文或切换英文释义显示）；下载后按等级拆分入库，可单独删除。
 - 每门语言还内置：默认问候语、专属系统提示词与提示词预设、语法辨析快捷提问、朗读示例句、AI 生成词库示例行与读音校验规则。
 
 ## 功能特性
@@ -69,11 +72,12 @@
 | 🌐 多语言切换 | 首页顶部语言条一键切换 7 门语言；每门语言独立保存当前等级、单词记录、语法进度、字母表进度、收藏、联网 / AI 词库；切换时自动切换界面文案、字母表名称、AI 提示词与语音语言 |
 | 📈 背单词（FSRS / SM-2） | 沉浸式全屏卡片 + 顶部控制条（学新词 / 复习 / 词义测验 / 拼写测验 / 中文·EN / 词→义·义→词）；四档评分写入调度器；到期复习队列按每日上限生成并给出顺延提示；8 种排序 + 单词本筛选 |
 | 📐 语法学习与练习 | 每门语言离线内置语法点（日语 92 条、其余各 15 条）：句型、中文释义、结构 / 用法、易错说明与 2 组双语例句；等级筛选、跨等级搜索、收藏 / 未掌握 / 易错筛选、卡片自评、四选一测验与 AI 讲解；新增「🖊 语法练习」5 种题型（释义 / 句型 / 结构用法 / 用法辨析 / 例句辨析）+ 即时解析 + 「🔥 易错特训」+ 错题回顾与只练错题 |
-| ✍️ 字母表 / 五十音 | 按语言显示五十音图、谚文字母、西里尔字母或拉丁字母表及读音；点击即朗读；随机测验 + 正确率统计 |
-| 🌐 词库中心 | 按语言隔离：日语在线下载 eggrolls JLPT 一万词（N5→N1 分库）；其他 6 门语言提供仓库托管的**官方推荐词库**（每语言 200 词，A1–C1 每级 40 词，按等级 / 一键全部导入、更新、删除，三镜像重试）；所有语言支持自定义链接、粘贴导入（竖线 / CSV / JSON）、AI 按等级生成（结构校验 + 失败重试 + 撤销回滚）、英文释义一键译中文 |
+| ✍️ 字母表 / 五十音 | 按语言显示五十音图、谚文字母、西里尔字母或拉丁字母表及读音；**387 个字符全部内置离线 mp3 发音（v2.3）**，点击字符 / 字母测验由原生 `speakLetter` 直接本地播放，毫秒级即时响应；点击累计次数；随机测验 + 正确率统计 |
+| 🌐 词库中心 | 按语言隔离：日语在线下载 eggrolls JLPT 一万词（N5→N1 分库）；其他 6 门语言提供中文校准**官方推荐词库**（200 词，每级 40）+ **权威扩展大词库**（3,000–6,000 词，合计约 30,000 词，来源含延世韩国语、Goethe-Institut、OpenRussian、Wiktionary、FrequencyWords 等，按等级拆分入库、可删除）；所有语言支持自定义链接、粘贴导入（竖线 / CSV / JSON）、AI 按等级生成（结构校验 + 失败重试 + 撤销回滚）、英文释义一键译中文 |
 | 🤖 AI 老师 | 任意 OpenAI 兼容接口；对话自动携带当前语言 + 词库统计 + **易错单词 / 易错语法**；快捷提问随语言变化并新增「易错词特训」；6 套提示词预设随语言生成；支持官方 `/models`、思考强度、最大输出 Token 与流式输出 |
 | 🔐 API Key 安全 | Android 7.0+ 通过 Android Keystore AES-256-GCM 加密存入系统安全存储（API 21–22 退化为应用私有存储）；自动清理旧版 localStorage 明文 Key；导出备份永不包含 Key；浏览器预览环境回退本地存储并在界面说明风险 |
-| 🔊 语音 | 默认在线语音（按语言下载 mp3 并本机缓存），失败回退系统 TTS（按 BCP-47 切换 Locale）或浏览器朗读；支持语速调节与试听。v2.2 加固：7 种语言优先有道词典发音源（失败再试 Google），缓存原子写入 + 文件头完整性校验（损坏自动重下），播放失败自动回退系统 TTS，系统 TTS 支持语言代码回退（如 `es-ES` → `es`） |
+| 🔊 语音 | 默认在线语音（按语言下载 mp3 并本机缓存），失败回退系统 TTS（按 BCP-47 切换 Locale）或浏览器朗读；支持语速调节与试听。**字母 / 假名 / 谚文字母使用内置离线音频（`speakLetter`）**，点击毫秒级播放；单词 / 例句在线语音 7 种语言优先有道发音源，缓存原子写入 + 文件头校验 + 损坏重下，播放失败自动回退系统 TTS，系统 TTS 支持语言代码回退 |
+| 🎨 UI 与版权 | 每门语言独立动态强调色、光晕背景、玻璃拟态顶栏 / 底栏、渐变封面、图标气泡快速入口、微动效与宽屏居中布局；所有页面底部与关于页标注 `© 2026 haikesong2000-112（语言骚舒者 / LangMaster）· 保留所有权利 · MIT License` |
 | 🔤 Markdown 渲染 | `md.js` 零依赖渲染：标题 / 列表 / 表格 / 代码块、LaTeX 公式、Mermaid 图表、`chart` 数据图；流式输出节流重绘 |
 | 🎯 考试倒计时 | 全部 7 门语言：JLPT（留空自动按官方 7 月 / 12 月首个周日，可自定义覆盖）、DELE、TOPIK、DELF / DALF、Goethe / TestDaF、ТРКИ（TORFL）、CILS / CELI（设置中按报名场次填写日期）；每门语言独立保存考期与目标等级，卡片显示剩余天数、考期、备考进度与分阶段提示，未设置时引导去设置 |
 | ⚙️ 设置与备份 | 学习语言、每日新词目标、**每日复习上限**、**复习算法（FSRS / SM-2）**、主题、语音、释义语言、考试日期与目标等级（按语言独立）、进度导出 / 导入（不含 API Key） |
@@ -182,7 +186,8 @@ export ANDROID_HOME=/path/to/android-sdk       # Windows 下设置 ANDROID_HOME 
 
 ### 语音
 
-- 在线语音（默认）：按当前语言从在线 TTS 源下载 mp3 并缓存。**日语**：有道词典发音 → 百度翻译 TTS → Google Translate TTS；**其他 6 门语言**：有道词典发音（`dictvoice?le=es|ko|fr|de|ru|it`，v2.2 起优先，实测可用）→ Google Translate TTS 两个域名；全部失败自动回退系统 TTS。同词秒播，连续点击会立即作废旧请求并中断旧连接。
+- **字母表 / 五十音发音（v2.3 起离线即时）**：387 个字符的发音 mp3 随 APK 打包在 `assets/letter_audio/<lang>/`（文件名为 `md5(lang|char).mp3`）；点击字符或字母测验时 JS `speakLetter()` 调用原生 `BRIDGE.speakLetter()`，`extractLetterAsset()` 直接读取内置音频（首次复制到缓存）并由本地 MediaPlayer 播放——**无需联网、毫秒级响应、每个字符都有声音**；内置资源缺失时才回退在线语音 → 系统 TTS。`speakNet()` 也会先尝试命中内置字母音频。
+- 在线语音（默认，用于单词 / 例句）：按当前语言从在线 TTS 源下载 mp3 并缓存。**日语**：有道词典发音 → 百度翻译 TTS → Google Translate TTS；**其他 6 门语言**：有道词典发音（`dictvoice?le=es|ko|fr|de|ru|it`，优先，实测可用）→ Google Translate TTS 两个域名；全部失败自动回退系统 TTS。同词秒播，连续点击会立即作废旧请求并中断旧连接。
 - 缓存与容错：缓存先写 `.part` 临时文件再原子替换；使用缓存前校验文件头与大小，损坏或半截缓存自动删除并重新下载；MediaPlayer 解码失败 / 异常时删除坏缓存并回退系统 TTS。
 - 系统 TTS：完全离线，按语言标签（`ja-JP` / `es-ES` / `ko-KR` / `fr-FR` / `de-DE` / `ru-RU` / `it-IT`）切换 Locale，不被支持时回退语言代码（如 `es`）；缺语音包或朗读失败会明确提示。
 - 朗读文本会清理组合重音符（如俄语 U+0301）等字符，避免部分在线 TTS 合成失败。
@@ -370,9 +375,12 @@ el libro,el libro,书,名,A1
 │   ├── RELEASE_NOTES_v2.0.md          # v2.0 发布说明（历史）
 │   ├── RELEASE_NOTES_v2.1.md          # v2.1 发布说明（安全加固 / FSRS / AI 闭环）
 │   ├── RELEASE_NOTES_v2.2.md          # v2.2 发布说明（发音修复 / 官方词库 / 语法练习 / 考试倒计时）
+│   ├── RELEASE_NOTES_v2.3.md          # v2.3 发布说明（离线字母发音 / 权威扩展词库 / UI 升级 / 版权）
 │   └── social-preview.png             # 社交预览图（1280×640）
-├── wordlists/                         # 6 门语言官方推荐词库（各 200 词，A1–C1 每级 40 词）
-│   ├── es.json / ko.json / fr.json / de.json / ru.json / it.json
+├── wordlists/                         # 6 门语言词库（在线下载）
+│   ├── es.json / ko.json / fr.json / de.json / ru.json / it.json      # 官方推荐词库（200 词/语言，中文）
+│   └── rich/                                                          # 权威扩展大词库（各 3,000–6,000 词，约 30,000 词）
+│       └── es.json / ko.json / fr.json / de.json / ru.json / it.json
 ├── desktop/                           # 桌面自动化脚本（已加固，无自更新 / 无明文令牌）
 │   ├── README.md
 │   ├── scripts-auto.mjs               # Node 核心：release / update（watch 需 --allow-watch）
@@ -385,26 +393,28 @@ el libro,el libro,书,名,A1
 │   └── workflows/
 │       ├── build-from-zip.yml         # Secrets 注入签名 → Wrapper 构建 → 校验指纹 → 发布 apk-latest
 │       └── ci.yml                     # JS 语法、数据、核心逻辑与工程/安全规范测试
-├── tests/                             # Node 内置测试（node --test，共 41 个用例）
+├── tests/                             # Node 内置测试（node --test，共 46 个用例）
 │   ├── helpers.mjs                    # 测试公共工具与课程数据加载器
 │   ├── data.test.mjs                  # 7 门语言词库 / 语法 / 字母表 / 考试配置校验（1021 词 / 182 条）
 │   ├── assets.test.mjs                # JS 语法、资源引用、多语言接线、md.js 渲染
 │   ├── core.test.mjs                  # SM-2 / FSRS / 队列上限 / 脏数据解析 / wordId 隔离
 │   ├── features.test.mjs              # 考试倒计时、语法练习生成、官方词库、发音修复静态检查
+│   ├── v23.test.mjs                   # 387 字母离线音频、speakLetter 接线、权威扩展大词库、版权与 UI 升级
 │   └── project.test.mjs               # 版本一致性、无密钥入库、Wrapper、Secrets、桌面脚本安全
 └── app/
-    ├── build.gradle                   # applicationId / 版本号（2.2 / 12）/ 环境变量或 keystore.properties 签名
+    ├── build.gradle                   # applicationId / 版本号（2.3 / 13）/ 环境变量或 keystore.properties 签名
     └── src/main/
         ├── AndroidManifest.xml        # 应用名：语言骚舒者
         ├── java/com/jpmaster/jp/MainActivity.java   # WebView + 多语言 TTS + 在线语音 + HTTP / 剪贴板 / 安全存储桥
         ├── res/                                      # 各密度图标、自适应图标、配色
         └── assets/
-            ├── ui.html                # 界面骨架与脚本加载顺序
-            ├── style.css              # 深浅双主题样式
+            ├── ui.html                # 界面骨架与脚本加载顺序（含底部版权页脚）
+            ├── style.css              # 深浅双主题样式 + v2.3 视觉升级
             ├── scheduler.js           # 调度层：SM-2 / FSRS / 复习队列（纯函数，可单测）
             ├── lib-core.js            # 解析与校验层：CSV / JSON / 读音规则 / AI 生成校验 / wordId
             ├── exam-core.js           # 考试倒计时：JLPT 自动考期 / 自定义考期纯函数
             ├── grammar-core.js        # 语法练习：5 种题型生成与选项去重 / 易错优先
+            ├── letter_audio/          # 字母表离线发音包：387 个 mp3 + manifest.json（按语言分目录）
             ├── app.js                 # 界面编排与状态管理（多语言 / 学习 / 词库 / AI / 设置）
             ├── md.js                  # 迷你 Markdown + LaTeX + Mermaid + 图表渲染器
             ├── data_kana.js           # 日语五十音数据
@@ -420,7 +430,7 @@ el libro,el libro,书,名,A1
 **环境要求**：Node.js ≥ 20（仅测试用，零依赖，无需 `npm install`）、JDK 17、Android SDK 34；Gradle 由 Wrapper 提供。
 
 ```bash
-# 运行全部测试：语法检查 + 数据完整性 + 核心逻辑 + 功能（考试/语法练习/官方词库）+ 工程安全规范（共 41 个用例）
+# 运行全部测试：语法检查 + 数据完整性 + 核心逻辑 + 功能（考试/语法练习/词库/字母音频/UI）+ 工程安全规范（共 46 个用例）
 npm test
 # 等价于：node --test tests/
 
@@ -433,8 +443,9 @@ npm run check:js
 - `tests/data.test.mjs`：日语语法 92 条、词库 421 词、五十音 6 段；7 门语言课程元数据、提示词与考试配置（JLPT 自动考期 / DELE / TOPIK / DELF-DALF / Goethe / ТРКИ / CILS-CELI）；6 门新增语言各 100 词（每级 20 词）五列格式 / 读音规则 / 去重；各 15 条语法（每级 3 条）字段与双语例句；全部课程字母表结构与读音对齐；汇总断言 1021 词 / 182 条语法。
 - `tests/core.test.mjs`：SM-2 边界（ease 上下限、忘记重置 10 分钟、模糊 60 天 / 认识 180 天 / 秒懂 365 天上限）；FSRS 新卡四档、复习成功间隔增长、Again 重学、难度 / 稳定性上下限；旧 SM-2 → FSRS 无损迁移与幂等；复习队列按 due 排序 + 每日上限 + 顺延统计；脏 CSV / 嵌套 JSON / 损坏 JSON / HTML 错误页 / 404 文案解析；多语言读音规则；AI 生成校验 / 去重 / 归一化；七国 wordId 隔离。
 - `tests/features.test.mjs`：JLPT 官方考期（2026-07-05 / 2026-12-06 / 2025-07-06 / 2025-12-07 等）、自动下一场、自定义考期覆盖 / 过期 / 无效日期回退；6 门语言考试未设置与已设置倒计时；7 门语言语法练习 5 种题型生成（4 选项去重、含正确答案、解析完整）、等级筛选、易错特训排序；`wordlists/*.json` 各 200 词 / 每级 40 词 / 读音规则 / 中文释义 / 去重 / 与内置 100 词互补（+100 新词）；发音修复静态检查（有道优先、cached 线程池、缓存完整性校验、损坏重下、MediaPlayer 失败回退、系统 TTS 语言回退）。
+- `tests/v23.test.mjs`：7 门语言字母表全部 387 个字符离线音频覆盖校验（清单数量、`md5(lang|char).mp3` 命名一致、文件存在且 > 500B、MP3/Ogg/RIFF 文件头有效）；JS `speakLetter` 与原生 `speakLetter/extractLetterAsset` 接线检查；`wordlists/rich/*.json` 6 门语言扩展大词库（西 6000 / 韩 4027 / 法 6000 / 德 5001 / 俄 5900 / 意 3170，合计 ≥ 30,000 词）字段 / 等级 / 去重 / 元数据 / 释义语言（韩语中文占比 > 90%）；词库 UI 入口与 5 镜像；底部版权页脚、关于页版权、动态强调色与 UI 升级样式检查。
 - `tests/assets.test.mjs`：全部 JS 资源通过 `node --check`；`ui.html` 引用、脚本顺序与多语言 / 设置 / 语法练习容器齐全；`app.js` 多语言、Scheduler / LibCore / ExamCore / GrammarCore 接线、易错词上下文、生成校验与撤销、安全存储与导出移除 Key、官方词库与语法练习函数；`md.js` 无 DOM 渲染。
-- `tests/project.test.mjs`：版本号跨文件一致；仓库不得包含 keystore / `keystore.properties` / `.apk` / 旧密码与旧哈希；`build.gradle` 与工作流使用环境变量 / Secrets 签名且无明文密码；Gradle Wrapper 齐全；桌面脚本无 token.txt / 无自更新 / 默认关闭 watcher / 使用 Windows 凭据管理器；文档、官方词库与模板齐全；仓库无构建产物目录。
+- `tests/project.test.mjs`：版本号跨文件一致；仓库不得包含 keystore / `keystore.properties` / `.apk` / 旧密码与旧哈希；`build.gradle` 与工作流使用环境变量 / Secrets 签名且无明文密码；Gradle Wrapper 齐全；桌面脚本无 token.txt / 无自更新 / 默认关闭 watcher / 使用 Windows 凭据管理器；文档、官方 / 扩展词库、字母音频清单与模板齐全；仓库无构建产物目录。
 
 ### 提交与代码风格
 
@@ -480,7 +491,17 @@ npm run check:js
 
 完整历史见 [CHANGELOG.md](CHANGELOG.md)，各版本发布说明见 `docs/RELEASE_NOTES_v*.md`。
 
-### v2.2（当前版本）
+### v2.3（当前版本）
+
+| 方向 | 改动 |
+| --- | --- |
+| 🔊 字母发音 | 7 门语言字母表全部 387 个字符内置离线 mp3 + `manifest.json`；原生 `speakLetter` / `extractLetterAsset` 直接本地播放（毫秒级、不依赖网络），`speakNet` 也优先命中；JS 字母表与测验统一走 `speakLetter`；补齐发音修复（有道优先、缓存校验、失败回退、系统 TTS 语言回退） |
+| 📚 权威扩展大词库 | 新增 `wordlists/rich/*.json`（约 30,000 词）：西语 6,000、韩语 4,027（中文 + 罗马音）、法语 6,000、德语 5,001（Goethe A1–B2）、俄语 5,900（带重音）、意语 3,170；词库页「📚 权威扩展大词库」一键下载、按等级入库、可删除，元数据标注来源与许可 |
+| 🎨 UI 与版权 | 每门语言动态主题强调色、径向光晕背景、玻璃拟态顶栏 / 底栏、渐变封面、图标气泡快速入口、统一 hover / active / focus 微动效与宽屏居中；全站底部新增 `© 2026 haikesong2000-112（语言骚舒者 / LangMaster）· 保留所有权利 · MIT License` 版权页脚并在关于页同步标注 |
+| 🗂 历史归档 | 桌面 `语言骚舒者\历史版本源文件\` 保存 v1.9 / v2.0 / v2.1 / v2.2 / v2.3 源码快照与版本说明（剔除旧密钥与 APK 二进制） |
+| 🧪 测试 | 新增 `tests/v23.test.mjs`（字母离线音频全量校验、富词库、版权与 UI 检查），测试 41 → 46 个用例；版本升至 2.3 / versionCode 13 |
+
+### v2.2
 
 | 方向 | 改动 |
 | --- | --- |
@@ -499,12 +520,15 @@ npm run check:js
 | 🤖 AI 编排（P2） | AI 上下文加入易错单词 / 易错语法与「易错词特训」；AI 生成词库结构校验 + 失败重试 + 自检回退 + 入库快照与撤销回滚 |
 | 🏗 工程化（P3） | 抽取 `lib-core.js` 解析 / 校验层与 `scheduler.js` 调度层（可在 Node 单测）；6 门语言词库扩到各 100 词（总 1021 词）；新增 Gradle Wrapper（8.5）；测试 21 → 33 个用例（SM-2/FSRS 边界、脏数据解析、多语言 id 隔离、安全规范等） |
 
-v2.0 详细发布说明见 [docs/RELEASE_NOTES_v2.0.md](docs/RELEASE_NOTES_v2.0.md)，v2.1 详见 [docs/RELEASE_NOTES_v2.1.md](docs/RELEASE_NOTES_v2.1.md)，v2.2 详见 [docs/RELEASE_NOTES_v2.2.md](docs/RELEASE_NOTES_v2.2.md)。
+v2.0 详细发布说明见 [docs/RELEASE_NOTES_v2.0.md](docs/RELEASE_NOTES_v2.0.md)，v2.1 详见 [docs/RELEASE_NOTES_v2.1.md](docs/RELEASE_NOTES_v2.1.md)，v2.2 详见 [docs/RELEASE_NOTES_v2.2.md](docs/RELEASE_NOTES_v2.2.md)，v2.3 详见 [docs/RELEASE_NOTES_v2.3.md](docs/RELEASE_NOTES_v2.3.md)。
 
 ## 许可证与致谢
 
 本项目基于 [MIT License](LICENSE) 开源。
 
 - 日语词库数据来源：[5mdld/anki-jlpt-decks](https://github.com/5mdld/anki-jlpt-decks)（eggrolls JLPT 一万词）、[elzup/jlpt-word-list](https://github.com/elzup/jlpt-word-list)；数据版权归各自作者所有。
-- 西班牙语 / 韩语 / 法语 / 德语 / 俄语 / 意大利语内置课程与 `wordlists/*.json` 官方推荐词库：参照开放高频词表 [hermitdave/FrequencyWords](https://github.com/hermitdave/FrequencyWords) 与 CEFR 常用词范围整理，并由项目人工校准中文释义、词性与读音；如有疏漏欢迎通过 Issue 指正。
+- 西班牙语 / 韩语 / 法语 / 德语 / 俄语 / 意大利语官方推荐词库（`wordlists/*.json`）：参照开放高频词表 [hermitdave/FrequencyWords](https://github.com/hermitdave/FrequencyWords) 与 CEFR 常用词范围整理并人工校准中文释义、词性与读音。
+- 权威扩展大词库（`wordlists/rich/*.json`）来源：[noe/SpanishDictionaryCreator](https://github.com/noe/SpanishDictionaryCreator)（西语）、[Open Yonsei Korean Vocabulary](https://github.com/Amulopapa67/open-yonsei-korean-vocabulary)（韩语，CC BY-SA 3.0）、[hermitdave/FrequencyWords](https://github.com/hermitdave/FrequencyWords) + [pquentin/wiktionary-translations](https://github.com/pquentin/wiktionary-translations)（法语）、[hasharmujahid/deutsch-karten](https://github.com/hasharmujahid/deutsch-karten)（Goethe-Institut 词表 A1–B2，非商业学习用途）、[Badestrand/russian-dictionary](https://github.com/Badestrand/russian-dictionary)（OpenRussian，CC BY-SA 4.0）、[tomcumming/italian-vocab](https://github.com/tomcumming/italian-vocab)（MIT）；各词库文件内保留 `source / license / note` 元数据，版权归各上游作者 / 机构所有，如权利人提出异议我们会及时移除。
+- 字母表离线发音（`assets/letter_audio`）在构建时由公开 TTS 接口生成并逐文件校验，仅用于帮助学习者听读字母，随 App 离线提供。
 - 在线发音来自公开的免费发音接口（有道 / 百度 / Google），仅用于个人学习；AI 功能由用户自行配置的模型服务提供。
+- © 2026 haikesong2000-112（语言骚舒者 / LangMaster）· MIT License。

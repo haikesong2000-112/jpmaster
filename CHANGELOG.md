@@ -2,11 +2,27 @@
 
 本项目的所有重要变更都记录在此文件中。格式参考 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，版本号遵循 `主版本.次版本` 规则（与 `versionName` 对应），每个版本递增 `versionCode`。
 
-> 说明：v1.1–v1.8 的发布日期未单独记录，按版本号倒序排列；v1.9、v2.0、v2.1 发布于 2026-12-16，v2.2 发布于 2026-12-17，分别对应 `versionCode 9` / `10` / `11` / `12`。
+> 说明：v1.1–v1.8 的发布日期未单独记录，按版本号倒序排列；v1.9–v2.2 发布于 2026-12-16/17，v2.3 发布于 2026-12-17，依次对应 `versionCode 9` / `10` / `11` / `12` / `13`。
 
 ## [Unreleased]
 
 （暂无）
+
+## [2.3] - 2026-12-17
+
+版本号：`versionCode 13` / `versionName "2.3"`。发布说明见 [docs/RELEASE_NOTES_v2.3.md](docs/RELEASE_NOTES_v2.3.md)。**即时离线字母发音 + 权威扩展大词库 + UI 升级 + 底部版权 + 历史版本归档。**
+
+### Added
+- **字母表离线发音包**：7 门语言全部 387 个字母 / 假名 / 谚文字母内置 mp3（`assets/letter_audio/<lang>/<md5(lang|char)>.mp3` + `manifest.json`），点击字母 / 假名 / 字母测验均毫秒级本地播放，不依赖网络，解决字母点击延迟与个别字符无声。
+- **原生 `speakLetter` 桥**：`MainActivity.speakLetter(text, lang, rate)` 优先提取内置字母音频（`extractLetterAsset`，原子缓存到 `filesDir/tts/letter_*.mp3`）并本地播放；缺失时才回退在线语音 → 系统 TTS；`speakNet` 也优先命中内置字母音频。JS 新增 `speakLetter()`，字母表与测验统一调用。
+- **权威扩展大词库**（`wordlists/rich/{es,ko,fr,de,ru,it}.json`，约 30,000 词）：西语 6,000（noe/SpanishDictionaryCreator 高频）、韩语 4,027（Open Yonsei Korean Vocabulary 延世 1–6 册，中文释义 + 罗马音，CC BY-SA 3.0）、法语 6,000（FrequencyWords + Wiktionary）、德语 5,001（Goethe-Institut A1–B2，经 deutsch-karten）、俄语 5,900（OpenRussian，CC BY-SA 4.0）、意语 3,170（tomcumming/italian-vocab，MIT）；词库页新增「📚 权威扩展大词库」一键下载，按等级拆分入库，可删除，元数据标注来源与许可。
+- **底部版权信息**：全站页面底部新增 `#appFooter` 页脚（© 2026 haikesong2000-112（语言骚舒者 / LangMaster）· 保留所有权利 · MIT License + 开源地址），关于页同步标注。
+- `tests/v23.test.mjs`：字母离线音频全量校验、发音接线静态检查、权威扩展大词库校验、词库 UI 入口、底部版权与 UI 升级检查；测试总数 41 → 46。
+- 桌面 `语言骚舒者\历史版本源文件\` 归档 v1.9 / v2.0 / v2.1 / v2.2 / v2.3 源码快照（排除旧密钥与 APK 二进制）及版本说明。
+
+### Changed
+- **UI 视觉与交互升级**：每门语言独立动态强调色（切换语言时顶栏 / 按钮 / 标签 / 封面 / 进度环 / 底栏同步换色）；径向光晕背景、玻璃拟态顶栏与底栏、渐变封面与卡片层次、图标气泡式快速入口、hover / active / focus 微动效、平滑滚动与 `prefers-reduced-motion` 支持；移动端更舒展的圆角与间距，宽屏居中布局。
+- 版本升至 `2.3` / `versionCode 13`；`package.json` 2.3.0。
 
 ## [2.2] - 2026-12-17
 

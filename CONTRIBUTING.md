@@ -126,6 +126,8 @@ Closes #12
 | `exam-core.js` | `window.ExamCore`（Node 可 `require`） | 考试倒计时：JLPT 自动考期、自定义考期、其他语言考试日期与进度计算 |
 | `grammar-core.js` | `window.GrammarCore`（Node 可 `require`） | 语法练习 5 种题型生成、选项去重、易错优先排序 |
 | `wordlists/*.json` | `{ lang, name, title, count, perLevel, levels, source, rows: [[单词, 读音, 中文释义, 词性, 等级], …] }` | 其他 6 门语言官方推荐词库（每语言 200 词，A1–C1 每级 40 词），须符合对应语言读音规则、中文释义、去重，并与内置 100 词互补（含内置 100 + 新增 100）；由 `tests/features.test.mjs` 校验 |
+| `wordlists/rich/*.json` | `{ lang, tier:'rich', name, title, source, license, note, count, rows: [[单词, 读音, 释义, 词性, 等级], …] }` | 6 门语言权威扩展大词库（各 3,000–6,000 词，总计约 30,000 词，来源与许可写入元数据；韩语中文释义，其余英文释义）；须通过 `tests/v23.test.mjs` 的词量 / 字段 / 去重 / 等级 / 元数据校验 |
+| `letter_audio/<lang>/<md5(lang\|char)>.mp3` + `manifest.json` | 字母表每个字符的离线发音 mp3 与清单 | 修改 `data_*.js` 字母表后须重新生成字母音频并更新清单（文件名必须为 `md5(lang + "\|" + char) + ".mp3"`），`tests/v23.test.mjs` 会校验 100% 覆盖与文件头有效 |
 
 > 当前测试断言的基线数量：日语语法 92 条（N5 20 / N4 20 / N3 20 / N2 16 / N1 16）、日语词库 421 词（N5 91 / N4 76 / N3 84 / N2 90 / N1 80）；每门新增语言内置词库 100 词（A1–C1 各 20）、语法 15 条（每级 3 条）；合计 **1021 词 / 182 条语法**。官方词库 `wordlists/*.json` 各 200 词（每级 40 词）。扩充数据或新增语言时请同步更新 `tests/data.test.mjs` / `tests/features.test.mjs` 中的期望值，并在提交正文中说明数据来源或校对依据。
 
@@ -143,7 +145,7 @@ v2.1 起**任何签名密钥与密码都不进入仓库**：
 ## 测试与验证
 
 ```bash
-npm test          # 全部 41 个用例：data / assets / core / features / project
+npm test          # 全部 46 个用例：data / assets / core / features / project / v23
 npm run check:js  # 仅 JS 语法检查
 ```
 
@@ -166,11 +168,11 @@ npm run check:js  # 仅 JS 语法检查
 
 ## 发布新版本清单
 
-由维护者执行，以 `2.2 → 2.3` 为例：
+由维护者执行，以 `2.3 → 2.4` 为例：
 
-1. 更新 `app/build.gradle`：`versionCode` 加 1、`versionName "2.3"`。
-2. 更新 `app/src/main/java/com/jpmaster/jp/MainActivity.java` 中 `getVersion()` 的返回值为 `"2.3"`，并同步 `package.json` 的 `version`（如 `"2.3.0"`）。
-3. 在 `CHANGELOG.md` 顶部新增 `## [2.3] - YYYY-MM-DD` 小节，并新增 `docs/RELEASE_NOTES_v2.3.md`。
+1. 更新 `app/build.gradle`：`versionCode` 加 1、`versionName "2.4"`。
+2. 更新 `app/src/main/java/com/jpmaster/jp/MainActivity.java` 中 `getVersion()` 的返回值为 `"2.4"`，并同步 `package.json` 的 `version`（如 `"2.4.0"`）。
+3. 在 `CHANGELOG.md` 顶部新增 `## [2.4] - YYYY-MM-DD` 小节，并新增 `docs/RELEASE_NOTES_v2.4.md`。
 4. 更新 `README.md` 中的版本徽章、当前版本说明与更新日志摘要。
 5. 运行 `npm test` 并通过；推送 `main` 触发 **Build Debug APK**，确认 Release `apk-latest` 已更新且由 GitHub Actions Secrets 中的私有签名密钥签名（仓库内不保存任何 keystore）。
 6. 桌面端可直接双击 `语言骚舒者\tools\一键更新.cmd` 拉取最新源码与 APK；或修改源码后双击 `一键发布.cmd`，按提示输入 `YES` 确认上传并构建（桌面脚本不再自动更新自身）。

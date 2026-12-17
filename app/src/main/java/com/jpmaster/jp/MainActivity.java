@@ -73,7 +73,7 @@ public class MainActivity extends Activity {
     private MediaPlayer player;
     /** 每次点读自增；下载/播放前比对，旧请求自动作废（避免"下个词播上一个词"） */
     private final java.util.concurrent.atomic.AtomicInteger speakSeq = new java.util.concurrent.atomic.AtomicInteger(0);
-    private final ExecutorService pool = Executors.newFixedThreadPool(2);
+    private final ExecutorService pool = Executors.newCachedThreadPool();
 
     @SuppressLint("SetJavaScriptEnabled")
     @Override
@@ -194,27 +194,44 @@ public class MainActivity extends Activity {
         return code.isEmpty() ? "ja-JP" : code;
     }
 
+    /** 去掉重音组合符等朗读时不需要的字符（俄语重音符 U+0301 会让部分在线 TTS 合成失败或读错） */
+    private static String sanitizeTtsText(String text) {
+        if (text == null) return "";
+        return text.replace("\u0301", "").replace("\uFEFF", "").replace("\u200B", "").trim();
+    }
+
     /** 系统 TTS 朗读：按语言标签切换语音（缺语音包时提示改用在线语音） */
     private void systemSpeak(final String text, final String langTag) {
         if (!ttsReady || tts == null) {
-            runToast("语音不可用：请在设置里换用在线语音");
+            runToast("系统语音尚未就绪或不可用：请检查设置或安装系统语音包");
             return;
         }
-        final String tag = (langTag == null || langTag.isEmpty()) ? "ja-JP" : langTag;
+        final String rawTag = (langTag == null || langTag.isEmpty()) ? "ja-JP" : langTag;
+        final String cleanText = sanitizeTtsText(text);
+        if (cleanText.isEmpty()) return;
         runOnUiThread(new Runnable() {
             @Override public void run() {
                 stopPlayer();
                 try {
                     if (tts == null) return;
-                    int r = tts.setLanguage(Locale.forLanguageTag(tag));
+                    int r = tts.setLanguage(Locale.forLanguageTag(rawTag));
                     if (r == TextToSpeech.LANG_MISSING_DATA || r == TextToSpeech.LANG_NOT_SUPPORTED) {
-                        runToast("系统缺少该语言的语音包（" + tag + "）：请在系统设置→文字转语音中安装，或换用在线语音");
+                        // 回退 1：只用语言代码（部分引擎只识别 "es"/"ja" 而不识别带地区的 "es-ES"）
+                        String langOnly = rawTag.contains("-") ? rawTag.substring(0, rawTag.indexOf('-')) : rawTag;
+                        r = tts.setLanguage(Locale.forLanguageTag(langOnly));
+                    }
+                    if (r == TextToSpeech.LANG_MISSING_DATA || r == TextToSpeech.LANG_NOT_SUPPORTED) {
+                        runToast("系统缺少该语言的语音包（" + rawTag + "）：请在系统设置→文字转语音中安装，或换用在线语音");
                         return;
                     }
                     tts.setSpeechRate(Math.max(0.3f, Math.min(2.0f, ttsRate)));
-                    tts.speak(text, TextToSpeech.QUEUE_FLUSH, null, "jp" + System.currentTimeMillis());
+                    int spoken = tts.speak(cleanText, TextToSpeech.QUEUE_FLUSH, null, "jp" + System.currentTimeMillis());
+                    if (spoken != TextToSpeech.SUCCESS) {
+                        runToast("系统语音朗读失败，请尝试切换为在线语音");
+                    }
                 } catch (Exception e) {
                     Log.w(TAG, "systemSpeak error", e);
+                    runToast("系统语音朗读失败，请尝试切换为在线语音");
                 }
             }
         });
@@ -222,14 +239,29 @@ public class MainActivity extends Activity {
 
     /* ================= 在线语音（下载 mp3） ================= */
 
-    /** 依次尝试几个免费 TTS 源，下载成功即缓存到 filesDir/tts 并返回文件；lang 为 ja / es / ko / fr / de / ru / it */
-    private File fetchTtsFile(String text, String lang) {
+    /** 检查缓存文件是否完整可播（文件头为音频格式且体积合理） */
+    private boolean isUsableAudioFile(File f) {
+        if (f == null || !f.exists() || f.length() <= 1024) return false;
+        try {
+            byte[] head = new byte[4];
+            java.io.FileInputStream in = new java.io.FileInputStream(f);
+            int n = in.read(head);
+            in.close();
+            return n >= 4 && isAudio(head);
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
+    /** 依次尝试多个免费 TTS 源，下载成功即原子写入 filesDir/tts 并返回文件；lang 为 ja / es / ko / fr / de / ru / it */
+    private File fetchTtsFile(String text, String lang, int seq) {
         File dir = new File(getFilesDir(), "tts");
         if (!dir.exists()) dir.mkdirs();
 
         final String langCode = (lang == null || lang.trim().isEmpty()) ? "ja" : lang.trim().toLowerCase();
+        final String cleanText = sanitizeTtsText(text);
 
-        // 清理：缓存文件超过 400 个时删掉最旧的
+        // 清理：缓存文件超过 600 个时删掉最旧的（含遗留的 .part 临时文件）
         File[] olds = dir.listFiles();
         if (olds != null && olds.length > 600) {
             java.util.Arrays.sort(olds, new java.util.Comparator<File>() {
@@ -238,10 +270,13 @@ public class MainActivity extends Activity {
             for (int i = 0; i < olds.length - 400; i++) olds[i].delete();
         }
 
-        String enc = enc(text);
+        String enc = enc(cleanText);
         // 日语沿用旧缓存文件名（复用已有缓存）；其他语言按「语言|文本」区分，避免同形词串音
-        File out = new File(dir, ("ja".equals(langCode) ? md5(text) : md5(langCode + "|" + text)) + ".mp3");
-        if (out.exists() && out.length() > 1024) return out;
+        File out = new File(dir, ("ja".equals(langCode) ? md5(cleanText) : md5(langCode + "|" + cleanText)) + ".mp3");
+        if (out.exists()) {
+            if (isUsableAudioFile(out)) return out;
+            out.delete();                 // 损坏 / 半截缓存：删除后重新下载，修复“有时点击没声音”
+        }
 
         List<String[]> sources = new ArrayList<>();
         if ("ja".equals(langCode)) {
@@ -252,25 +287,42 @@ public class MainActivity extends Activity {
             // 3) Google Translate TTS
             sources.add(new String[]{"https://translate.google.com/translate_tts?ie=UTF-8&client=tw-ob&tl=ja&q=" + enc, UA_PC});
         } else {
-            // 其他语言：Google Translate TTS（两个域名），失败时由调用方回退系统 TTS
+            // 其他语言：优先有道词典发音（实测 es/ko/fr/de/ru/it 均可返回 mp3），再尝试 Google Translate TTS，最后回退系统 TTS
             String tl = ("es".equals(langCode) || "ko".equals(langCode) || "fr".equals(langCode)
                     || "de".equals(langCode) || "ru".equals(langCode) || "it".equals(langCode)) ? langCode : "en";
+            sources.add(new String[]{"https://dict.youdao.com/dictvoice?le=" + tl + "&audio=" + enc, UA_PC});
             sources.add(new String[]{"https://translate.google.com/translate_tts?ie=UTF-8&client=tw-ob&tl=" + tl + "&q=" + enc, UA_PC});
             sources.add(new String[]{"https://translate.googleapis.com/translate_tts?ie=UTF-8&client=gtx&tl=" + tl + "&q=" + enc, UA_PC});
         }
 
         for (String[] src : sources) {
-            byte[] data = httpBytes(src[0], src[1]);
+            if (seq >= 0 && seq != speakSeq.get()) return null;      // 已被新的朗读请求取代，立即停止
+            byte[] data = httpBytes(src[0], src[1], seq);
+            if (seq >= 0 && seq != speakSeq.get()) return null;
             if (data != null && data.length > 1024 && isAudio(data)) {
+                File tmp = new File(dir, out.getName() + ".part" + System.nanoTime());
                 try {
-                    FileOutputStream fo = new FileOutputStream(out);
+                    FileOutputStream fo = new FileOutputStream(tmp);
                     fo.write(data);
                     fo.flush();
                     fo.close();
+                    // 原子替换，避免写入中断留下损坏缓存
+                    if (!tmp.renameTo(out)) {
+                        // 少数文件系统 rename 覆盖失败：先删旧文件再重命名
+                        out.delete();
+                        if (!tmp.renameTo(out)) {
+                            FileOutputStream fo2 = new FileOutputStream(out);
+                            fo2.write(data);
+                            fo2.flush();
+                            fo2.close();
+                            tmp.delete();
+                        }
+                    }
                     Log.d(TAG, "TTS 下载成功 " + data.length + "B [" + langCode + "]");
                     return out;
                 } catch (Exception e) {
                     Log.w(TAG, "TTS 写缓存失败", e);
+                    try { tmp.delete(); } catch (Exception ignored) {}
                 }
             }
         }
@@ -287,14 +339,15 @@ public class MainActivity extends Activity {
         return false;
     }
 
-    private byte[] httpBytes(String url, String ua) {
+    private byte[] httpBytes(String url, String ua, int seq) {
         HttpURLConnection conn = null;
         try {
+            if (seq >= 0 && seq != speakSeq.get()) return null;
             URL u = new URL(url);
             conn = (HttpURLConnection) u.openConnection();
             conn.setRequestMethod("GET");
-            conn.setConnectTimeout(8000);
-            conn.setReadTimeout(12000);
+            conn.setConnectTimeout(5000);
+            conn.setReadTimeout(8000);
             conn.setInstanceFollowRedirects(true);
             conn.setRequestProperty("User-Agent", ua);
             conn.setRequestProperty("Accept", "*/*");
@@ -306,7 +359,13 @@ public class MainActivity extends Activity {
             java.io.ByteArrayOutputStream bo = new java.io.ByteArrayOutputStream();
             byte[] buf = new byte[8192];
             int n;
-            while ((n = is.read(buf)) > 0) bo.write(buf, 0, n);
+            while ((n = is.read(buf)) > 0) {
+                if (seq >= 0 && seq != speakSeq.get()) {        // 过期请求立即断开，不阻塞新请求
+                    try { is.close(); } catch (Exception ignored) {}
+                    return null;
+                }
+                bo.write(buf, 0, n);
+            }
             is.close();
             return bo.toByteArray();
         } catch (Exception e) {
@@ -317,7 +376,8 @@ public class MainActivity extends Activity {
         }
     }
 
-    private void playLocal(final File f, final float rate, final int seq) {
+    /** 播放本地缓存 mp3；失败（文件损坏 / 解码错误）时删除缓存并回退系统 TTS，避免“点击没声音” */
+    private void playLocal(final File f, final float rate, final int seq, final String text, final String tag) {
         try {
             runOnUiThread(new Runnable() {
                 @Override public void run() {
@@ -326,6 +386,20 @@ public class MainActivity extends Activity {
                         stopPlayer();
                         player = new MediaPlayer();
                         player.setDataSource(f.getAbsolutePath());
+                        player.setOnErrorListener(new MediaPlayer.OnErrorListener() {
+                            @Override public boolean onError(MediaPlayer mp, int what, int extra) {
+                                Log.w(TAG, "MediaPlayer error what=" + what + " extra=" + extra);
+                                try { f.delete(); } catch (Exception ignored) {}
+                                if (seq == speakSeq.get()) systemSpeak(text, tag);
+                                return true;
+                            }
+                        });
+                        player.setOnCompletionListener(new MediaPlayer.OnCompletionListener() {
+                            @Override public void onCompletion(MediaPlayer mp) {
+                                try { mp.release(); } catch (Exception ignored) {}
+                                if (player == mp) player = null;
+                            }
+                        });
                         player.prepare();
                         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
                             try {
@@ -336,6 +410,8 @@ public class MainActivity extends Activity {
                         player.start();
                     } catch (Exception e) {
                         Log.w(TAG, "playLocal error", e);
+                        try { f.delete(); } catch (Exception ignored) {}
+                        if (seq == speakSeq.get()) systemSpeak(text, tag);
                     }
                 }
             });
@@ -466,14 +542,15 @@ public class MainActivity extends Activity {
             if (text == null || text.trim().isEmpty()) return;
             ttsRate = (float) rate;
             speakSeq.incrementAndGet();     // 作废线上的在线语音请求
-            systemSpeak(text, (lang == null || lang.trim().isEmpty()) ? "ja-JP" : lang.trim());
+            systemSpeak(sanitizeTtsText(text), (lang == null || lang.trim().isEmpty()) ? "ja-JP" : lang.trim());
         }
 
         /** 在线语音：下载 mp3 → 播放；失败自动回退系统 TTS。lang 为 ja / es / ko / fr / de / ru / it */
         @JavascriptInterface
         public void speakNet(final String text, final double rate, final String lang) {
             if (text == null || text.trim().isEmpty()) return;
-            final String txt = text.trim();
+            final String txt = sanitizeTtsText(text);
+            if (txt.isEmpty()) return;
             final float r = (float) rate;
             final String langCode = (lang == null || lang.trim().isEmpty()) ? "ja" : lang.trim().toLowerCase();
             final String tag = localeTagOf(langCode);
@@ -492,9 +569,9 @@ public class MainActivity extends Activity {
             pool.execute(new Runnable() {
                 @Override public void run() {
                     if (seq != speakSeq.get()) return;
-                    File f = fetchTtsFile(txt, langCode);
+                    File f = fetchTtsFile(txt, langCode, seq);
                     if (seq != speakSeq.get()) return;
-                    if (f != null) playLocal(f, r, seq);
+                    if (f != null) playLocal(f, r, seq, txt, tag);
                     else {
                         Log.w(TAG, "在线语音失败，回退系统 TTS [" + langCode + "]");
                         if (seq == speakSeq.get()) systemSpeak(txt, tag);
@@ -507,11 +584,12 @@ public class MainActivity extends Activity {
         @JavascriptInterface
         public void prefetchTts(final String text) {
             if (text == null || text.trim().isEmpty()) return;
-            final String txt = text.trim();
+            final String txt = sanitizeTtsText(text);
+            final int seq = speakSeq.get();
             pool.execute(new Runnable() {
                 @Override public void run() {
-                    File f = fetchTtsFile(txt, "ja");
-                    if (f == null) runToast("下载语音失败（检查网络）");
+                    File f = fetchTtsFile(txt, "ja", seq);
+                    if (f == null && seq == speakSeq.get()) runToast("下载语音失败（检查网络）");
                 }
             });
         }
@@ -686,7 +764,7 @@ public class MainActivity extends Activity {
 
         @JavascriptInterface
         public String getVersion() {
-            return "2.1";
+            return "2.2";
         }
 
     }

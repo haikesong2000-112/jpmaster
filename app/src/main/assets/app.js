@@ -1758,6 +1758,8 @@ function officialWordlistUrls(C){
   const info = OFFICIAL_WORDLISTS[C.id]; if(!info) return [];
   const f = info.file;
   return [
+    'https://fastly.jsdelivr.net/gh/haikesong2000-112/jpmaster@main/' + f,
+    'https://gcore.jsdelivr.net/gh/haikesong2000-112/jpmaster@main/' + f,
     'https://cdn.jsdelivr.net/gh/haikesong2000-112/jpmaster@main/' + f,
     'https://raw.githubusercontent.com/haikesong2000-112/jpmaster/main/' + f,
     'https://ghproxy.net/https://raw.githubusercontent.com/haikesong2000-112/jpmaster/main/' + f

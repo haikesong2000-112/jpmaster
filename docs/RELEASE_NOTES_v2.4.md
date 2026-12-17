@@ -66,4 +66,5 @@
 ## 五、构建与发布记录
 
 - 本地构建：Gradle 8.5 + android-34 私有签名 `assembleDebug` 成功（`MainActivity.java` 仅有过时 API 提示），APK 21,223,823 字节，SHA-256 `10A9D505E522C7F704C1B6B3FBF910D6EC8E9B90EAB635827BA10C208F4D414E`；`aapt dump badging` 确认 `versionCode='14' versionName='2.4'`、应用名「语言骚舒者」；`apksigner` 确认签名证书 SHA-256 `ac0dddeeece78730bf3ebf068bcb2bb6383144809dcf90deedddaf10e42661b5`（与 v2.1–v2.3 一致，可覆盖升级）；APK 内含 `assets/offline_audio` 1,370 个 mp3 + `manifest.json` 与 `assets/letter_audio` 387 个 mp3。
-- GitHub Actions 与桌面同步：见下方补充记录（CI / Build Debug APK 完成后更新）。
+- GitHub Actions：CI（run 50132928700）与 Build Debug APK（run 50132928701）均成功；Release `apk-latest` 的 `jpmaster-debug.apk` 更新为 v2.4（21,223,823 字节，SHA-256 `10A9D505E522C7F704C1B6B3FBF910D6EC8E9B90EAB635827BA10C208F4D414E`，与本地构建一致），`versionCode 14 / versionName 2.4`、签名证书与 v2.1–v2.3 一致，内含 `offline_audio` 1,370 个 mp3 + 清单与 `letter_audio` 387 个 mp3。
+- 桌面 `语言骚舒者`：已同步 v2.4 源码与 `apk\jpmaster-debug-v2.4.apk`（同 SHA-256）；`历史版本源文件\v2.4\` 已归档当前版本源码快照（1,890 个文件，含全部离线音频与词库，已排除签名密钥、图片与 APK）并更新 `版本说明.txt`。

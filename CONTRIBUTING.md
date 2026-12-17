@@ -104,7 +104,7 @@ Closes #12
 ## 代码风格与注释
 
 - 编码 UTF-8（无 BOM），换行 LF，文件结尾保留换行；由 `.editorconfig` 与 `.gitattributes` 约束。
-- **JavaScript**（`app/src/main/assets/*.js`）：两空格缩进、单引号、语句末尾分号；沿用 `app.js` 现有的 `function` 与分区注释风格；不引入构建工具或第三方库，保持**零依赖**。纯逻辑（调度 / 解析 / 校验）放入 `scheduler.js`、`lib-core.js`，界面编排留在 `app.js`，便于在 Node 中直接单测。
+- **JavaScript**（`app/src/main/assets/*.js`）：两空格缩进、单引号、语句末尾分号；沿用 `app.js` 现有的 `function` 与分区注释风格；不引入构建工具或第三方库，保持**零依赖**。纯逻辑（调度 / 解析 / 校验 / 考试倒计时 / 语法练习）放入 `scheduler.js`、`lib-core.js`、`exam-core.js`、`grammar-core.js`，界面编排留在 `app.js`，便于在 Node 中直接单测。
 - **Java**（`MainActivity.java`）：四空格缩进；新增 `@JavascriptInterface` 桥接方法时用 Javadoc 说明用途、参数格式与返回值；接口变化时同步更新 `app.js` 与 README。
 - **Gradle / YAML / Markdown**：保持现有缩进与风格，不在工作流中混用 Tab。
 - **注释**：新增模块或复杂逻辑请补充说明「做什么、输入输出是什么、为什么这样做」；修正过时注释（例如已下线的模块描述）与修正代码同样重要。
@@ -123,8 +123,11 @@ Closes #12
 | `data_es.js` / `data_ko.js` / `data_fr.js` / `data_de.js` / `data_ru.js` / `data_it.js` | `window.COURSE_EXTRA.<lang> = { id, name, native, tts, ttsNet, script, levels, chart, vocabRaw, grammar, sysPrompt, ... }` | 每级 20 词（共 100 词）、每级 3 条语法（共 15 条）；等级 `A1`–`C1`；`vocabRaw` 为 `单词\|读音\|中文释义\|词性\|等级`；`script` 取 `latin` / `hangul` / `cyrillic`；拉丁语系与意大利语撇号使用 `’`（U+2019） |
 | `scheduler.js` | `window.Scheduler`（Node 可 `require`） | SM-2 与 FSRS 调度器、复习队列 `buildReviewQueue`；不依赖 DOM |
 | `lib-core.js` | `window.LibCore`（Node 可 `require`） | 解析 / 等级识别 / 多语言读音校验 / AI 生成校验 / wordId；不依赖 DOM |
+| `exam-core.js` | `window.ExamCore`（Node 可 `require`） | 考试倒计时：JLPT 自动考期、自定义考期、其他语言考试日期与进度计算 |
+| `grammar-core.js` | `window.GrammarCore`（Node 可 `require`） | 语法练习 5 种题型生成、选项去重、易错优先排序 |
+| `wordlists/*.json` | `{ lang, name, title, count, perLevel, levels, source, rows: [[单词, 读音, 中文释义, 词性, 等级], …] }` | 其他 6 门语言官方推荐词库（每语言 200 词，A1–C1 每级 40 词），须符合对应语言读音规则、中文释义、去重，并与内置 100 词互补（含内置 100 + 新增 100）；由 `tests/features.test.mjs` 校验 |
 
-> 当前测试断言的基线数量：日语语法 92 条（N5 20 / N4 20 / N3 20 / N2 16 / N1 16）、日语词库 421 词（N5 91 / N4 76 / N3 84 / N2 90 / N1 80）；每门新增语言词库 100 词（A1–C1 各 20）、语法 15 条（每级 3 条）；合计 **1021 词 / 182 条语法**。扩充数据或新增语言时请同步更新 `tests/data.test.mjs` 中的期望值，并在提交正文中说明数据来源或校对依据。
+> 当前测试断言的基线数量：日语语法 92 条（N5 20 / N4 20 / N3 20 / N2 16 / N1 16）、日语词库 421 词（N5 91 / N4 76 / N3 84 / N2 90 / N1 80）；每门新增语言内置词库 100 词（A1–C1 各 20）、语法 15 条（每级 3 条）；合计 **1021 词 / 182 条语法**。官方词库 `wordlists/*.json` 各 200 词（每级 40 词）。扩充数据或新增语言时请同步更新 `tests/data.test.mjs` / `tests/features.test.mjs` 中的期望值，并在提交正文中说明数据来源或校对依据。
 
 ## 签名与发布密钥
 
@@ -140,7 +143,7 @@ v2.1 起**任何签名密钥与密码都不进入仓库**：
 ## 测试与验证
 
 ```bash
-npm test          # 全部 33 个用例：data / assets / core / project
+npm test          # 全部 41 个用例：data / assets / core / features / project
 npm run check:js  # 仅 JS 语法检查
 ```
 
@@ -163,11 +166,11 @@ npm run check:js  # 仅 JS 语法检查
 
 ## 发布新版本清单
 
-由维护者执行，以 `2.1 → 2.2` 为例：
+由维护者执行，以 `2.2 → 2.3` 为例：
 
-1. 更新 `app/build.gradle`：`versionCode` 加 1、`versionName "2.2"`。
-2. 更新 `app/src/main/java/com/jpmaster/jp/MainActivity.java` 中 `getVersion()` 的返回值为 `"2.2"`，并同步 `package.json` 的 `version`（如 `"2.2.0"`）。
-3. 在 `CHANGELOG.md` 顶部新增 `## [2.2] - YYYY-MM-DD` 小节，并新增 `docs/RELEASE_NOTES_v2.2.md`。
+1. 更新 `app/build.gradle`：`versionCode` 加 1、`versionName "2.3"`。
+2. 更新 `app/src/main/java/com/jpmaster/jp/MainActivity.java` 中 `getVersion()` 的返回值为 `"2.3"`，并同步 `package.json` 的 `version`（如 `"2.3.0"`）。
+3. 在 `CHANGELOG.md` 顶部新增 `## [2.3] - YYYY-MM-DD` 小节，并新增 `docs/RELEASE_NOTES_v2.3.md`。
 4. 更新 `README.md` 中的版本徽章、当前版本说明与更新日志摘要。
 5. 运行 `npm test` 并通过；推送 `main` 触发 **Build Debug APK**，确认 Release `apk-latest` 已更新且由 GitHub Actions Secrets 中的私有签名密钥签名（仓库内不保存任何 keystore）。
 6. 桌面端可直接双击 `语言骚舒者\tools\一键更新.cmd` 拉取最新源码与 APK；或修改源码后双击 `一键发布.cmd`，按提示输入 `YES` 确认上传并构建（桌面脚本不再自动更新自身）。

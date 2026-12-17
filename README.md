@@ -2,7 +2,7 @@
 
 [![Build Debug APK](https://github.com/haikesong2000-112/jpmaster/actions/workflows/build-from-zip.yml/badge.svg?branch=main)](https://github.com/haikesong2000-112/jpmaster/actions/workflows/build-from-zip.yml)
 [![CI](https://github.com/haikesong2000-112/jpmaster/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/haikesong2000-112/jpmaster/actions/workflows/ci.yml)
-[![Latest APK](https://img.shields.io/badge/APK-v2.1-ff6b6b?logo=android&logoColor=white)](https://github.com/haikesong2000-112/jpmaster/releases/tag/apk-latest)
+[![Latest APK](https://img.shields.io/badge/APK-v2.2-ff6b6b?logo=android&logoColor=white)](https://github.com/haikesong2000-112/jpmaster/releases/tag/apk-latest)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 ![Android 5.0+](https://img.shields.io/badge/Android-5.0%2B%20(API%2021%2B)-3ddc84?logo=android&logoColor=white)
 
@@ -14,13 +14,17 @@
 
 - **学习引擎（FSRS / SM-2 可切换）**：默认使用 **FSRS**（稳定性 / 难度 / 可提取性模型），可在设置里切回与旧版一致的 **SM-2**；旧记录自动无损迁移，已排好的到期时间不变。
 - **复习队列上限与顺延提示**：到期词按 `due` 排序，每日复习上限可配（默认 60），超出上限的到期词明确提示并顺延，不会被静默截断。
+- **语法练习**：语法页新增「🖊 语法练习」与「🔥 易错特训」——释义 / 句型 / 结构用法 / 用法辨析 / 例句辨析 5 种题型，即时解析、正确率统计、错题回顾与只练错题；错题同步进入 AI 易错上下文。
+- **考试倒计时（7 门语言）**：日语 JLPT 自动按官方 7 月 / 12 月第一个周日计算；DELE / TOPIK / DELF-DALF / Goethe-TestDaF / ТРКИ / CILS-CELI 在设置中按报名场次填写日期，首页倒计时卡显示剩余天数、备考进度与阶段提示。
+- **官方推荐词库**：日语在线 eggrolls 一万词；西班牙语 / 韩语 / 法语 / 德语 / 俄语 / 意大利语提供仓库托管的官方推荐词库（每语言 200 词，A1–C1 每级 40 词，含 100 个新增高频词，词库页一键下载 / 更新）。
 - **AI 遗忘数据闭环**：AI 上下文自动携带当前语言的词库统计、**易错单词（错误 / 遗忘次数、间隔）与易错语法**，支持「🎯 易错词特训」；AI 生成词库有结构校验 + 失败重试 + 快照回滚。
+- **发音稳定性**：在线语音优先有道词典发音源（7 种语言实测可用）；缓存原子写入 + 文件头校验 + 损坏自动重下；MediaPlayer 失败自动回退系统 TTS，系统 TTS 支持语言代码回退。
 - **安全**：v2.1 起签名密钥与密码**不再进入仓库**，CI 通过 GitHub Actions Secrets 注入私有签名；API Key 经 Android Keystore AES-GCM 加密保存、不随备份导出；桌面自动化脚本不再自动覆盖自身，令牌存 Windows 凭据管理器。
 - **原生壳零依赖**：一个 Java 文件承载 WebView、多语言在线语音 / 系统 TTS、HTTP 桥与安全存储桥；前端为单页 HTML/CSS/JS，所有数据内置在 APK，断网也能学。
 - **Gradle Wrapper + 云构建**：仓库自带 `gradlew`（Gradle 8.5），GitHub Actions 自动编译并发布 APK 到 Release `apk-latest`。
 
-> 当前版本：**v2.1**（`versionCode 11` / `versionName "2.1"`）。包名仍为 `com.jpmaster.jp`。
-> ⚠️ **v2.1 轮换了签名密钥**：v1.9 / v2.0 使用的密钥曾随仓库公开，已作废；从旧版升级到 v2.1 **需先卸载旧版一次**（建议先在旧版导出学习进度 JSON，安装 v2.1 后导入）。之后 v2.1 及后续版本保持同一私有签名，可直接覆盖升级。
+> 当前版本：**v2.2**（`versionCode 12` / `versionName "2.2"`）。包名仍为 `com.jpmaster.jp`。
+> 签名密钥在 v2.1 已轮换：v1.9 / v2.0 使用的密钥曾随仓库公开，已作废；从旧版升级到 v2.1+ **需先卸载旧版一次**（建议先在旧版导出学习进度 JSON，安装后导入）。v2.1 → v2.2 及后续版本保持同一私有签名，可直接覆盖升级。
 
 ## 目录
 
@@ -43,18 +47,19 @@
 
 ## 支持的语言
 
-| 语言 | 代码 | 等级体系 | 内置词库 | 内置语法 | 字母表 / 发音表 | 扩展词库 |
+| 语言 | 代码 | 等级体系 | 内置词库 | 官方推荐词库（在线） | 内置语法 | 字母表 / 发音表 |
 | --- | --- | --- | --- | --- | --- | --- |
-| 🇯🇵 日语（日本語） | `ja` | JLPT N5 → N1 | 421 词 | 92 条 | 平假名 / 片假名 × 清音 / 浊音 / 拗音 | 在线下载 eggrolls JLPT 一万词（中文释义 + 例句 + 声调 + 真题频次）、elzup 英文词表 |
-| 🇪🇸 西班牙语（Español） | `es` | CEFR A1 → C1 | 100 词 | 15 条 | 27 个字母 + 常见双写（ch / ll / rr） | AI 生成 / 粘贴导入 / 自定义链接 |
-| 🇰🇷 韩语（한국어） | `ko` | CEFR A1 → C1 | 100 词 | 15 条 | 谚文辅音（松音 / 送气音）与元音 | AI 生成 / 粘贴导入 / 自定义链接 |
-| 🇫🇷 法语（Français） | `fr` | CEFR A1 → C1 | 100 词 | 15 条 | 26 个字母及法语读音 | AI 生成 / 粘贴导入 / 自定义链接 |
-| 🇩🇪 德语（Deutsch） | `de` | CEFR A1 → C1 | 100 词 | 15 条 | 26 个字母 + 变元音 ä ö ü + ß | AI 生成 / 粘贴导入 / 自定义链接 |
-| 🇷🇺 俄语（Русский） | `ru` | CEFR A1 → C1 | 100 词 | 15 条 | 33 个西里尔字母（含读音提示） | AI 生成 / 粘贴导入 / 自定义链接 |
-| 🇮🇹 意大利语（Italiano） | `it` | CEFR A1 → C1 | 100 词 | 15 条 | 21 个本土字母 + 5 个外来字母 | AI 生成 / 粘贴导入 / 自定义链接 |
-| **合计** | 7 门 | — | **1021 词** | **182 条** | 7 套字母表 | — |
+| 🇯🇵 日语（日本語） | `ja` | JLPT N5 → N1 | 421 词 | eggrolls JLPT 一万词（中文释义 + 例句 + 声调 + 真题频次）、elzup 英文词表 | 92 条 | 平假名 / 片假名 × 清音 / 浊音 / 拗音 |
+| 🇪🇸 西班牙语（Español） | `es` | CEFR A1 → C1 | 100 词 | `wordlists/es.json` · 200 词（A1–C1 每级 40） | 15 条 | 27 个字母 + 常见双写（ch / ll / rr） |
+| 🇰🇷 韩语（한국어） | `ko` | CEFR A1 → C1 | 100 词 | `wordlists/ko.json` · 200 词 | 15 条 | 谚文辅音（松音 / 送气音）与元音 |
+| 🇫🇷 法语（Français） | `fr` | CEFR A1 → C1 | 100 词 | `wordlists/fr.json` · 200 词 | 15 条 | 26 个字母及法语读音 |
+| 🇩🇪 德语（Deutsch） | `de` | CEFR A1 → C1 | 100 词 | `wordlists/de.json` · 200 词 | 15 条 | 26 个字母 + 变元音 ä ö ü + ß |
+| 🇷🇺 俄语（Русский） | `ru` | CEFR A1 → C1 | 100 词 | `wordlists/ru.json` · 200 词 | 15 条 | 33 个西里尔字母（含读音提示） |
+| 🇮🇹 意大利语（Italiano） | `it` | CEFR A1 → C1 | 100 词 | `wordlists/it.json` · 200 词 | 15 条 | 21 个本土字母 + 5 个外来字母 |
+| **合计** | 7 门 | — | **1021 词** | 6 语言官方词库各 200 词（合计 1200 词，另含日语在线词表） | **182 条** | 7 套字母表 |
 
-- 日语词库：N5 91 / N4 76 / N3 84 / N2 90 / N1 80；新增 6 门语言均为 A1–C1 **每级 20 词（共 100 词）**。
+- 日语词库：N5 91 / N4 76 / N3 84 / N2 90 / N1 80；新增 6 门语言离线内置均为 A1–C1 **每级 20 词（共 100 词）**。
+- **官方推荐词库**（其他 6 门语言）：`wordlists/<lang>.json` 每语言 200 词（A1–C1 每级 40 词），包含该语言全部内置 100 词 + **100 个新增高频词**，词库页可「一键导入全部」或按等级下载，下载后该语言词库扩充为 200 词；来源：参照开放高频词表（hermitdave/FrequencyWords）与 CEFR 常用词范围整理，并人工校准中文释义、词性与读音规范。
 - 每门语言还内置：默认问候语、专属系统提示词与提示词预设、语法辨析快捷提问、朗读示例句、AI 生成词库示例行与读音校验规则。
 
 ## 功能特性
@@ -63,15 +68,15 @@
 | --- | --- |
 | 🌐 多语言切换 | 首页顶部语言条一键切换 7 门语言；每门语言独立保存当前等级、单词记录、语法进度、字母表进度、收藏、联网 / AI 词库；切换时自动切换界面文案、字母表名称、AI 提示词与语音语言 |
 | 📈 背单词（FSRS / SM-2） | 沉浸式全屏卡片 + 顶部控制条（学新词 / 复习 / 词义测验 / 拼写测验 / 中文·EN / 词→义·义→词）；四档评分写入调度器；到期复习队列按每日上限生成并给出顺延提示；8 种排序 + 单词本筛选 |
-| 📐 语法学习 | 每门语言离线内置语法点（日语 92 条、其余各 15 条）：句型、中文释义、结构 / 用法、易错说明与 2 组双语例句；等级筛选、跨等级搜索、收藏 / 未掌握 / 易错筛选、卡片自评、四选一测验与 AI 讲解 |
+| 📐 语法学习与练习 | 每门语言离线内置语法点（日语 92 条、其余各 15 条）：句型、中文释义、结构 / 用法、易错说明与 2 组双语例句；等级筛选、跨等级搜索、收藏 / 未掌握 / 易错筛选、卡片自评、四选一测验与 AI 讲解；新增「🖊 语法练习」5 种题型（释义 / 句型 / 结构用法 / 用法辨析 / 例句辨析）+ 即时解析 + 「🔥 易错特训」+ 错题回顾与只练错题 |
 | ✍️ 字母表 / 五十音 | 按语言显示五十音图、谚文字母、西里尔字母或拉丁字母表及读音；点击即朗读；随机测验 + 正确率统计 |
-| 🌐 词库中心 | 按语言隔离：日语在线下载 eggrolls JLPT 一万词（N5→N1 分库）；所有语言支持自定义链接、粘贴导入（竖线 / CSV / JSON）、AI 按等级生成（结构校验 + 失败重试 + 撤销回滚）、英文释义一键译中文 |
+| 🌐 词库中心 | 按语言隔离：日语在线下载 eggrolls JLPT 一万词（N5→N1 分库）；其他 6 门语言提供仓库托管的**官方推荐词库**（每语言 200 词，A1–C1 每级 40 词，按等级 / 一键全部导入、更新、删除，三镜像重试）；所有语言支持自定义链接、粘贴导入（竖线 / CSV / JSON）、AI 按等级生成（结构校验 + 失败重试 + 撤销回滚）、英文释义一键译中文 |
 | 🤖 AI 老师 | 任意 OpenAI 兼容接口；对话自动携带当前语言 + 词库统计 + **易错单词 / 易错语法**；快捷提问随语言变化并新增「易错词特训」；6 套提示词预设随语言生成；支持官方 `/models`、思考强度、最大输出 Token 与流式输出 |
 | 🔐 API Key 安全 | Android 7.0+ 通过 Android Keystore AES-256-GCM 加密存入系统安全存储（API 21–22 退化为应用私有存储）；自动清理旧版 localStorage 明文 Key；导出备份永不包含 Key；浏览器预览环境回退本地存储并在界面说明风险 |
-| 🔊 语音 | 默认在线语音（按语言下载 mp3 并本机缓存），失败回退系统 TTS（按 BCP-47 切换 Locale）或浏览器朗读；支持语速调节与试听 |
+| 🔊 语音 | 默认在线语音（按语言下载 mp3 并本机缓存），失败回退系统 TTS（按 BCP-47 切换 Locale）或浏览器朗读；支持语速调节与试听。v2.2 加固：7 种语言优先有道词典发音源（失败再试 Google），缓存原子写入 + 文件头完整性校验（损坏自动重下），播放失败自动回退系统 TTS，系统 TTS 支持语言代码回退（如 `es-ES` → `es`） |
 | 🔤 Markdown 渲染 | `md.js` 零依赖渲染：标题 / 列表 / 表格 / 代码块、LaTeX 公式、Mermaid 图表、`chart` 数据图；流式输出节流重绘 |
-| 🎯 JLPT 倒计时 | 日语课程专属：自动计算每年 7 月 / 12 月第一个周日，其他语言自动隐藏 |
-| ⚙️ 设置与备份 | 学习语言、每日新词目标、**每日复习上限**、**复习算法（FSRS / SM-2）**、主题、语音、释义语言、JLPT 日期、进度导出 / 导入（不含 API Key） |
+| 🎯 考试倒计时 | 全部 7 门语言：JLPT（留空自动按官方 7 月 / 12 月首个周日，可自定义覆盖）、DELE、TOPIK、DELF / DALF、Goethe / TestDaF、ТРКИ（TORFL）、CILS / CELI（设置中按报名场次填写日期）；每门语言独立保存考期与目标等级，卡片显示剩余天数、考期、备考进度与分阶段提示，未设置时引导去设置 |
+| ⚙️ 设置与备份 | 学习语言、每日新词目标、**每日复习上限**、**复习算法（FSRS / SM-2）**、主题、语音、释义语言、考试日期与目标等级（按语言独立）、进度导出 / 导入（不含 API Key） |
 
 ## 学习引擎：FSRS / SM-2 与复习队列
 
@@ -151,10 +156,11 @@ export ANDROID_HOME=/path/to/android-sdk       # Windows 下设置 ANDROID_HOME 
 1. 打开 App，首页顶部选择语言（🇯🇵 / 🇪🇸 / 🇰🇷 / 🇫🇷 / 🇩🇪 / 🇷🇺 / 🇮🇹）；界面文案、字母表与 AI 提示词随语言切换。
 2. 选择等级（日语 N5→N1；其他语言 A1→C1），查看词库总量、已学、待复习、已掌握与今日进度（含复习上限）。
 3. 进入 **单词**：点「开始学习」进入全屏卡片，轻点卡片显示释义，底部四档评分写入 FSRS / SM-2；可切到「复习」清到期词（受每日上限约束，超限顺延），或做「测验 / 拼写」。
-4. 进入 **语法**：按等级浏览、搜索语法点，点开看详情，用「卡片学习」自评或「语法测验」检验。
+4. 进入 **语法**：按等级浏览、搜索语法点，点开看详情，用「卡片学习」自评、「语法测验」检验，或用「🖊 语法练习」做 5 种题型的混合练习、「🔥 易错特训」专项练错题；完成页可查看易错回顾并「只练错题」。
 5. 进入 **字母表**（日语为「五十音」）：点按字符听发音，或开始随机测验。
-6. 进入 **词库**：查看当前语言词表，导入 / 生成更多词汇；进入 **AI** 配置模型后即可提问。
-7. 在 **设置** 中调整每日新词目标、每日复习上限、复习算法（FSRS / SM-2）、主题、语音、释义语言与 JLPT 日期（仅日语），并定期导出学习进度备份。
+6. 进入 **词库**：查看当前语言词表；其他 6 门语言可在「🌐 官方推荐词库」中按等级或一键导入全部 200 词（下载走三镜像重试）；也可用 AI 生成 / 粘贴 / 自定义链接扩充。
+7. 进入 **AI** 配置模型后即可提问。
+8. 在 **设置** 中调整每日新词目标、每日复习上限、复习算法（FSRS / SM-2）、主题、语音、释义语言与考试日期（每门语言独立），并定期导出学习进度备份。
 
 ### 切换语言
 
@@ -163,17 +169,27 @@ export ANDROID_HOME=/path/to/android-sdk       # Windows 下设置 ANDROID_HOME 
 
 ### 语法与字母表
 
-- 语法：顶部统计（语法总量 / 已学习 / 已掌握 / 测验正确率）、等级筛选、跨等级搜索、筛选 chip（全部 / ⭐ 收藏 / 未掌握 / 易错）；详情含句型、等级与状态、释义、结构 / 用法、说明与易错点、双语例句（可朗读）、练习记录、收藏、标记已掌握与带上下文的 AI 讲解；卡片学习与四选一测验；进度存 `S.grammar.rec[语法id]`（`g-n5-1` / `g-es-a1-1` 等）。
+- 语法浏览：顶部统计（语法总量 / 已学习 / 已掌握 / 练习正确率）、等级筛选、跨等级搜索、筛选 chip（全部 / ⭐ 收藏 / 未掌握 / 易错）；详情含句型、等级与状态、释义、结构 / 用法、说明与易错点、双语例句（可朗读）、练习记录、收藏、标记已掌握与带上下文的 AI 讲解；进度存 `S.grammar.rec[语法id]`（`g-n5-1` / `g-es-a1-1` 等）。
+- 卡片学习与语法测验：卡片学习按「需巩固 / 模糊 / 已掌握」自评；语法测验为看语法选释义 / 看释义选语法双向四选一。
+- **语法练习（v2.2 新增）**：`grammar-core.js` 生成 5 种题型——释义选择、句型选择、结构 / 用法、用法辨析（说明 / 易错点）、例句辨析；选项去重并优先同等级抽取，作答后显示对错与解析（句型 + 释义 + 易错说明）；答对 / 答错写入 `S.grammar.rec` 与 `S.grammar.practice`，并计入每日 `days.g`；完成页显示正确率与「易错回顾」，支持「🔁 只练错题」与「再来一轮」。「🔥 易错特训」按答错次数降序、未掌握优先出题。语法页与练习内均可切换「卡片学习 / 语法测验 / 语法练习」。
 - 字母表：日语（平假名 / 片假名 × 清音 / 浊音 / 拗音）、韩语（辅音 / 元音）、俄语（33 个西里尔字母）、西班牙语 / 法语 / 德语 / 意大利语字母表及读音；点击即按当前语言朗读并累计次数，测验从 4 个选项中选正确读音。
+
+### 考试倒计时（7 门语言）
+
+- **日语 JLPT**：留空时自动计算每年 7 月 / 12 月第一个周日（`exam-core.js`），可显示下一场、备考进度与阶段提示；在设置里填写自定义考期可覆盖。
+- **西班牙语 DELE / 韩语 TOPIK / 法语 DELF-DALF / 德语 Goethe-TestDaF / 俄语 ТРКИ（TORFL）/ 意大利语 CILS-CELI**：在「设置 → 考试日期」按你报名的场次填写日期；未填写时首页卡片显示「尚未设置考试日期 · 点击卡片去设置」并引导跳转设置。
+- 每门语言独立保存 `{ date, level }`（`S.exams[lang]`，兼容并自动迁移旧版 `jlptDate / jlptLv`）；目标等级 chips 来自当前语言等级体系；卡片显示剩余天数、考期、目标等级、备考进度条（非自动考期以考前 120 天为进度起点）与按剩余天数变化的阶段建议；导出 / 导入备份包含 `exams`。
 
 ### 语音
 
-- 在线语音（默认）：按当前语言从在线 TTS 源下载 mp3 并缓存（日语：有道 / 百度 / Google；其他语言：Google Translate TTS 两个域名），同词秒播，连续点击自动作废旧请求。
-- 系统 TTS：完全离线，按语言标签（`ja-JP` / `es-ES` / `ko-KR` / `fr-FR` / `de-DE` / `ru-RU` / `it-IT`）切换 Locale；缺少语音包会提示安装或换用在线语音。
+- 在线语音（默认）：按当前语言从在线 TTS 源下载 mp3 并缓存。**日语**：有道词典发音 → 百度翻译 TTS → Google Translate TTS；**其他 6 门语言**：有道词典发音（`dictvoice?le=es|ko|fr|de|ru|it`，v2.2 起优先，实测可用）→ Google Translate TTS 两个域名；全部失败自动回退系统 TTS。同词秒播，连续点击会立即作废旧请求并中断旧连接。
+- 缓存与容错：缓存先写 `.part` 临时文件再原子替换；使用缓存前校验文件头与大小，损坏或半截缓存自动删除并重新下载；MediaPlayer 解码失败 / 异常时删除坏缓存并回退系统 TTS。
+- 系统 TTS：完全离线，按语言标签（`ja-JP` / `es-ES` / `ko-KR` / `fr-FR` / `de-DE` / `ru-RU` / `it-IT`）切换 Locale，不被支持时回退语言代码（如 `es`）；缺语音包或朗读失败会明确提示。
+- 朗读文本会清理组合重音符（如俄语 U+0301）等字符，避免部分在线 TTS 合成失败。
 
 ### 数据备份与迁移
 
-学习数据保存在 WebView `localStorage`（键 `jpmaster.v1`），卸载或清除应用数据会丢失。设置里「导出学习进度」默认不含联网词库词条（仅几十 KB），勾选「导出时包含词库词条」可完整备份；**导出的 JSON 永远不包含 API Key**（导入时保留本机已有 Key）。从 v1.9 / v2.0 升级到 v2.1 因签名轮换需卸载重装，请务必提前导出备份。
+学习数据保存在 WebView `localStorage`（键 `jpmaster.v1`），卸载或清除应用数据会丢失。设置里「导出学习进度」默认不含联网词库词条（仅几十 KB），勾选「导出时包含词库词条」可完整备份；**导出的 JSON 永远不包含 API Key**（导入时保留本机已有 Key），导出包含 `langLv / exams / rec / grammar / libs / lastGen` 等字段。从 v1.9 / v2.0 升级到 v2.1+ 因签名轮换需卸载重装一次，请务必提前导出备份；v2.1 起可直接覆盖升级。
 
 ## AI 编排与生成词库校验
 
@@ -353,7 +369,10 @@ el libro,el libro,书,名,A1
 │   ├── RELEASE_NOTES_v1.9.md          # v1.9 发布说明（历史）
 │   ├── RELEASE_NOTES_v2.0.md          # v2.0 发布说明（历史）
 │   ├── RELEASE_NOTES_v2.1.md          # v2.1 发布说明（安全加固 / FSRS / AI 闭环）
+│   ├── RELEASE_NOTES_v2.2.md          # v2.2 发布说明（发音修复 / 官方词库 / 语法练习 / 考试倒计时）
 │   └── social-preview.png             # 社交预览图（1280×640）
+├── wordlists/                         # 6 门语言官方推荐词库（各 200 词，A1–C1 每级 40 词）
+│   ├── es.json / ko.json / fr.json / de.json / ru.json / it.json
 ├── desktop/                           # 桌面自动化脚本（已加固，无自更新 / 无明文令牌）
 │   ├── README.md
 │   ├── scripts-auto.mjs               # Node 核心：release / update（watch 需 --allow-watch）
@@ -366,14 +385,15 @@ el libro,el libro,书,名,A1
 │   └── workflows/
 │       ├── build-from-zip.yml         # Secrets 注入签名 → Wrapper 构建 → 校验指纹 → 发布 apk-latest
 │       └── ci.yml                     # JS 语法、数据、核心逻辑与工程/安全规范测试
-├── tests/                             # Node 内置测试（node --test，共 33 个用例）
+├── tests/                             # Node 内置测试（node --test，共 41 个用例）
 │   ├── helpers.mjs                    # 测试公共工具与课程数据加载器
-│   ├── data.test.mjs                  # 7 门语言词库 / 语法 / 字母表校验（1021 词 / 182 条）
+│   ├── data.test.mjs                  # 7 门语言词库 / 语法 / 字母表 / 考试配置校验（1021 词 / 182 条）
 │   ├── assets.test.mjs                # JS 语法、资源引用、多语言接线、md.js 渲染
 │   ├── core.test.mjs                  # SM-2 / FSRS / 队列上限 / 脏数据解析 / wordId 隔离
+│   ├── features.test.mjs              # 考试倒计时、语法练习生成、官方词库、发音修复静态检查
 │   └── project.test.mjs               # 版本一致性、无密钥入库、Wrapper、Secrets、桌面脚本安全
 └── app/
-    ├── build.gradle                   # applicationId / 版本号（2.1 / 11）/ 环境变量或 keystore.properties 签名
+    ├── build.gradle                   # applicationId / 版本号（2.2 / 12）/ 环境变量或 keystore.properties 签名
     └── src/main/
         ├── AndroidManifest.xml        # 应用名：语言骚舒者
         ├── java/com/jpmaster/jp/MainActivity.java   # WebView + 多语言 TTS + 在线语音 + HTTP / 剪贴板 / 安全存储桥
@@ -383,13 +403,15 @@ el libro,el libro,书,名,A1
             ├── style.css              # 深浅双主题样式
             ├── scheduler.js           # 调度层：SM-2 / FSRS / 复习队列（纯函数，可单测）
             ├── lib-core.js            # 解析与校验层：CSV / JSON / 读音规则 / AI 生成校验 / wordId
+            ├── exam-core.js           # 考试倒计时：JLPT 自动考期 / 自定义考期纯函数
+            ├── grammar-core.js        # 语法练习：5 种题型生成与选项去重 / 易错优先
             ├── app.js                 # 界面编排与状态管理（多语言 / 学习 / 词库 / AI / 设置）
             ├── md.js                  # 迷你 Markdown + LaTeX + Mermaid + 图表渲染器
             ├── data_kana.js           # 日语五十音数据
             ├── data_vocab.js          # 日语内置词库 421 词
             ├── data_grammar.js        # 日语内置语法 92 条
             ├── data_es.js / data_ko.js / data_fr.js / data_de.js / data_ru.js / data_it.js
-            │                          # 6 门语言课程数据（各 100 词 / 15 语法 / 字母表 / 提示词）
+            │                          # 6 门语言课程数据（各 100 词 / 15 语法 / 字母表 / 考试配置 / 提示词）
             └── data_courses.js        # 课程注册表（汇总 7 门语言并补全默认值）
 ```
 
@@ -398,24 +420,25 @@ el libro,el libro,书,名,A1
 **环境要求**：Node.js ≥ 20（仅测试用，零依赖，无需 `npm install`）、JDK 17、Android SDK 34；Gradle 由 Wrapper 提供。
 
 ```bash
-# 运行全部测试：语法检查 + 数据完整性 + 核心逻辑 + 工程安全规范（共 33 个用例）
+# 运行全部测试：语法检查 + 数据完整性 + 核心逻辑 + 功能（考试/语法练习/官方词库）+ 工程安全规范（共 41 个用例）
 npm test
 # 等价于：node --test tests/
 
-# 只做 JS 语法检查（app.js / scheduler.js / lib-core.js / md.js / 11 个数据脚本）
+# 只做 JS 语法检查（app.js / scheduler.js / lib-core.js / exam-core.js / grammar-core.js / md.js / 11 个数据脚本）
 npm run check:js
 ```
 
 测试覆盖内容：
 
-- `tests/data.test.mjs`：日语语法 92 条、词库 421 词、五十音 6 段；7 门语言课程元数据与提示词；6 门新增语言各 100 词（每级 20 词）五列格式 / 读音规则 / 去重；各 15 条语法（每级 3 条）字段与双语例句；全部课程字母表结构与读音对齐；汇总断言 1021 词 / 182 条语法。
+- `tests/data.test.mjs`：日语语法 92 条、词库 421 词、五十音 6 段；7 门语言课程元数据、提示词与考试配置（JLPT 自动考期 / DELE / TOPIK / DELF-DALF / Goethe / ТРКИ / CILS-CELI）；6 门新增语言各 100 词（每级 20 词）五列格式 / 读音规则 / 去重；各 15 条语法（每级 3 条）字段与双语例句；全部课程字母表结构与读音对齐；汇总断言 1021 词 / 182 条语法。
 - `tests/core.test.mjs`：SM-2 边界（ease 上下限、忘记重置 10 分钟、模糊 60 天 / 认识 180 天 / 秒懂 365 天上限）；FSRS 新卡四档、复习成功间隔增长、Again 重学、难度 / 稳定性上下限；旧 SM-2 → FSRS 无损迁移与幂等；复习队列按 due 排序 + 每日上限 + 顺延统计；脏 CSV / 嵌套 JSON / 损坏 JSON / HTML 错误页 / 404 文案解析；多语言读音规则；AI 生成校验 / 去重 / 归一化；七国 wordId 隔离。
-- `tests/assets.test.mjs`：全部 JS 资源通过 `node --check`；`ui.html` 引用、脚本顺序与多语言 / 设置容器齐全；`app.js` 多语言、Scheduler / LibCore 接线、易错词上下文、生成校验与撤销、安全存储与导出移除 Key；`md.js` 无 DOM 渲染。
-- `tests/project.test.mjs`：版本号跨文件一致；仓库不得包含 keystore / `keystore.properties` / `.apk` / 旧密码与旧哈希；`build.gradle` 与工作流使用环境变量 / Secrets 签名且无明文密码；Gradle Wrapper 齐全；桌面脚本无 token.txt / 无自更新 / 默认关闭 watcher / 使用 Windows 凭据管理器；文档与模板齐全；仓库无构建产物目录。
+- `tests/features.test.mjs`：JLPT 官方考期（2026-07-05 / 2026-12-06 / 2025-07-06 / 2025-12-07 等）、自动下一场、自定义考期覆盖 / 过期 / 无效日期回退；6 门语言考试未设置与已设置倒计时；7 门语言语法练习 5 种题型生成（4 选项去重、含正确答案、解析完整）、等级筛选、易错特训排序；`wordlists/*.json` 各 200 词 / 每级 40 词 / 读音规则 / 中文释义 / 去重 / 与内置 100 词互补（+100 新词）；发音修复静态检查（有道优先、cached 线程池、缓存完整性校验、损坏重下、MediaPlayer 失败回退、系统 TTS 语言回退）。
+- `tests/assets.test.mjs`：全部 JS 资源通过 `node --check`；`ui.html` 引用、脚本顺序与多语言 / 设置 / 语法练习容器齐全；`app.js` 多语言、Scheduler / LibCore / ExamCore / GrammarCore 接线、易错词上下文、生成校验与撤销、安全存储与导出移除 Key、官方词库与语法练习函数；`md.js` 无 DOM 渲染。
+- `tests/project.test.mjs`：版本号跨文件一致；仓库不得包含 keystore / `keystore.properties` / `.apk` / 旧密码与旧哈希；`build.gradle` 与工作流使用环境变量 / Secrets 签名且无明文密码；Gradle Wrapper 齐全；桌面脚本无 token.txt / 无自更新 / 默认关闭 watcher / 使用 Windows 凭据管理器；文档、官方词库与模板齐全；仓库无构建产物目录。
 
 ### 提交与代码风格
 
-- UTF-8（无 BOM）、LF 换行（`.cmd` / `.bat` 为 CRLF）；JavaScript 两空格缩进、单引号、分号；Java 四空格缩进；纯逻辑优先放入 `scheduler.js` / `lib-core.js` 并补单元测试。
+- UTF-8（无 BOM）、LF 换行（`.cmd` / `.bat` 为 CRLF）；JavaScript 两空格缩进、单引号、分号；Java 四空格缩进；纯逻辑优先放入 `scheduler.js` / `lib-core.js` / `exam-core.js` / `grammar-core.js` 并补单元测试。
 - 采用 [Conventional Commits](https://www.conventionalcommits.org/zh-hans/)：`feat` / `fix` / `docs` / `refactor` / `test` / `ci` / `chore`，可带作用域。更多内容见 [CONTRIBUTING.md](CONTRIBUTING.md)。
 
 ## 云构建与 CI 工作流
@@ -433,7 +456,8 @@ npm run check:js
 ## 常见问题
 
 - **v2.1 安装时提示「应用未安装」/ 签名不一致**：v2.1 轮换了签名密钥，请先卸载旧版（建议先导出进度 JSON），安装 v2.1 后再导入。
-- **朗读没声音**：默认在线语音需要联网；断网或免费发音源不可用时在设置里切到「系统 TTS」，并确认系统已安装对应语言语音包。
+- **朗读没声音 / 偶发不发音（v2.2 已修复）**：v2.2 起 7 种语言优先使用有道在线发音源，缓存损坏会自动重下，播放失败自动回退系统 TTS。若仍遇到个别词无声：确认已联网或切到「系统 TTS」并安装对应语言语音包；可在单词详情点 🔊 重试；也欢迎按 Bug 模板反馈具体单词与网络环境。
+- **考试倒计时怎么设置**：日语 JLPT 留空即可自动按官方考期；其他语言到「设置 → 考试日期」按报名场次填写。每门语言保存独立考期与目标等级，点击首页倒计时卡上的等级 chips 可切换目标。
 - **切换语言后界面没变化**：请通过首页顶部语言条或「设置 → 学习语言 → 保存设置」切换。
 - **API Key 安全吗**：App 内通过 Android Keystore AES-GCM 加密保存，不写入明文存档、不随备份导出；Android 5.0–6.0 退化为应用私有存储；浏览器预览无原生桥时会退回浏览器本地存储（仅用于开发预览，请勿在公共设备保存真实 Key）。
 - **FSRS 和 SM-2 数据会混吗 / 切换会丢进度吗**：不会；两种算法共用 `S.rec` 结构，切换时自动兼容 / 迁移，已排好的到期时间保留。
@@ -456,7 +480,17 @@ npm run check:js
 
 完整历史见 [CHANGELOG.md](CHANGELOG.md)，各版本发布说明见 `docs/RELEASE_NOTES_v*.md`。
 
-### v2.1（当前版本）
+### v2.2（当前版本）
+
+| 方向 | 改动 |
+| --- | --- |
+| 🔧 发音修复 | 7 种语言在线 TTS 增加并优先有道发音源；线程池 cached + 请求取消 + 更短超时；缓存 `.part` 原子写入 + 文件头完整性校验 + 损坏自动重下；MediaPlayer 失败自动回退系统 TTS；系统 TTS 语言代码回退；清理组合重音符 |
+| 📚 官方权威词库 | 新增 `wordlists/{es,ko,fr,de,ru,it}.json`：每语言 200 词（A1–C1 每级 40 词，含内置 100 词 + 100 新增高频词）；词库页支持按等级 / 一键全部导入、更新、删除，三镜像重试、幂等合并 |
+| 🖊 语法练习 | 新增 `grammar-core.js` 与「语法练习 / 易错特训」：5 种题型（释义 / 句型 / 结构用法 / 用法辨析 / 例句辨析）、即时解析、正确率统计、易错回顾与只练错题；练习错题同步进入 AI 易错上下文 |
+| 🎯 考试倒计时 | 新增 `exam-core.js`，全部 7 门语言支持考试倒计时（JLPT 自动考期；DELE / TOPIK / DELF-DALF / Goethe-TestDaF / ТРКИ / CILS-CELI 设置考期）；每语言独立保存考期与目标等级，未设置时引导去设置 |
+| 🧪 测试 | 新增 `tests/features.test.mjs`（考试倒计时 / 语法练习 / 官方词库 / 发音静态检查），测试 33 → 41 个用例；版本升至 2.2 / versionCode 12 |
+
+### v2.1
 
 | 方向 | 改动 |
 | --- | --- |
@@ -465,12 +499,12 @@ npm run check:js
 | 🤖 AI 编排（P2） | AI 上下文加入易错单词 / 易错语法与「易错词特训」；AI 生成词库结构校验 + 失败重试 + 自检回退 + 入库快照与撤销回滚 |
 | 🏗 工程化（P3） | 抽取 `lib-core.js` 解析 / 校验层与 `scheduler.js` 调度层（可在 Node 单测）；6 门语言词库扩到各 100 词（总 1021 词）；新增 Gradle Wrapper（8.5）；测试 21 → 33 个用例（SM-2/FSRS 边界、脏数据解析、多语言 id 隔离、安全规范等） |
 
-v2.0 详细发布说明见 [docs/RELEASE_NOTES_v2.0.md](docs/RELEASE_NOTES_v2.0.md)，v2.1 详见 [docs/RELEASE_NOTES_v2.1.md](docs/RELEASE_NOTES_v2.1.md)。
+v2.0 详细发布说明见 [docs/RELEASE_NOTES_v2.0.md](docs/RELEASE_NOTES_v2.0.md)，v2.1 详见 [docs/RELEASE_NOTES_v2.1.md](docs/RELEASE_NOTES_v2.1.md)，v2.2 详见 [docs/RELEASE_NOTES_v2.2.md](docs/RELEASE_NOTES_v2.2.md)。
 
 ## 许可证与致谢
 
 本项目基于 [MIT License](LICENSE) 开源。
 
 - 日语词库数据来源：[5mdld/anki-jlpt-decks](https://github.com/5mdld/anki-jlpt-decks)（eggrolls JLPT 一万词）、[elzup/jlpt-word-list](https://github.com/elzup/jlpt-word-list)；数据版权归各自作者所有。
-- 西班牙语 / 韩语 / 法语 / 德语 / 俄语 / 意大利语的词库、语法、字母表与提示词为本项目内置原创整理，欢迎通过 Issue 校对指正。
-- 在线发音来自公开的免费发音接口，仅用于个人学习；AI 功能由用户自行配置的模型服务提供。
+- 西班牙语 / 韩语 / 法语 / 德语 / 俄语 / 意大利语内置课程与 `wordlists/*.json` 官方推荐词库：参照开放高频词表 [hermitdave/FrequencyWords](https://github.com/hermitdave/FrequencyWords) 与 CEFR 常用词范围整理，并由项目人工校准中文释义、词性与读音；如有疏漏欢迎通过 Issue 指正。
+- 在线发音来自公开的免费发音接口（有道 / 百度 / Google），仅用于个人学习；AI 功能由用户自行配置的模型服务提供。

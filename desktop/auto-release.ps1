@@ -4,15 +4,14 @@ param(
     [string]$Branch = "main",
     [string]$TokenFile = "",
     [switch]$DryRun,
-    [switch]$Watch,
-    [switch]$NoSelfUpdate,
+    [switch]$Yes,
     [int]$TimeoutSec = 900,
-    [int]$IntervalSec = 15,
-    [int]$MaxChecks = 0,
     [switch]$NoPause
 )
 
 # Language Shushuzhe - auto release wrapper (ASCII only; messages come from scripts-auto.mjs)
+# Security: token is read from env GITHUB_TOKEN or Windows Credential Manager (tools\set-token.ps1),
+# scripts never overwrite themselves, and a confirmation is required before uploading.
 $ErrorActionPreference = "Stop"
 try { [Console]::OutputEncoding = [System.Text.Encoding]::UTF8 } catch { }
 
@@ -28,6 +27,17 @@ if (-not $Workspace) {
         $Workspace = $parent
     } else {
         $Workspace = Join-Path ([Environment]::GetFolderPath("Desktop")) ([char]0x8BED + [char]0x8A00 + [char]0x9A9A + [char]0x8212 + [char]0x8005)
+    }
+}
+
+if (-not $DryRun -and -not $Yes) {
+    Write-Host ""
+    Write-Host "About to upload local source to GitHub ($Repo / $Branch) and trigger a cloud build."
+    Write-Host "Type YES (uppercase) to continue, anything else cancels:"
+    $ans = Read-Host
+    if ($ans -ne "YES") {
+        Write-Host "Cancelled."
+        exit 2
     }
 }
 
@@ -50,14 +60,9 @@ if (-not $nodeExe) {
     exit 1
 }
 
-$mode = "release"
-if ($Watch) { $mode = "watch" }
-
-$nodeArgs = @($core, $mode, "--workspace", $Workspace, "--repo", $Repo, "--branch", $Branch, "--timeout", "$TimeoutSec")
+$nodeArgs = @($core, "release", "--workspace", $Workspace, "--repo", $Repo, "--branch", $Branch, "--timeout", "$TimeoutSec")
 if ($TokenFile) { $nodeArgs += @("--token-file", $TokenFile) }
 if ($DryRun) { $nodeArgs += "--dry-run" }
-if ($NoSelfUpdate) { $nodeArgs += "--no-self-update" }
-if ($Watch) { $nodeArgs += @("--interval", "$IntervalSec", "--max-checks", "$MaxChecks") }
 
 Write-Host "Workspace: $Workspace"
 & $nodeExe @nodeArgs

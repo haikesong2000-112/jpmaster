@@ -15,6 +15,7 @@ window.COURSE_EXTRA.de = {
   levels: ['A1', 'A2', 'B1', 'B2', 'C1'],
   levelNames: { A1: 'A1 入门', A2: 'A2 基础', B1: 'B1 进阶', B2: 'B2 中高级', C1: 'C1 高级' },
   levelDesc: 'CEFR A1 → C1',
+  exam: { name: 'Goethe / TestDaF', label: 'Goethe / TestDaF 考试倒计时', auto: null, hint: '歌德学院考试与 TestDaF 均在各地考点按场次组织；请在设置中填写你报名的考试日期（TestDaF 证书对应 B2–C1）。' },
   chartName: '字母与发音',
   chartTitle: '德语字母表',
   quizTitle: '字母测验',

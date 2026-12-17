@@ -16,6 +16,7 @@ window.COURSE_EXTRA.ru = {
   levels: ['A1', 'A2', 'B1', 'B2', 'C1'],
   levelNames: { A1: 'A1 入门', A2: 'A2 基础', B1: 'B1 进阶', B2: 'B2 中高级', C1: 'C1 高级' },
   levelDesc: 'CEFR A1 → C1',
+  exam: { name: 'ТРКИ / TORFL', label: 'ТРКИ（TORFL）考试倒计时', auto: null, hint: '俄罗斯对外俄语等级考试（ТРКИ / TORFL）由各考点按场次组织；请在设置中填写你的考试日期。' },
   chartName: '西里尔字母',
   chartTitle: '俄语字母表（西里尔字母）',
   quizTitle: '字母测验',

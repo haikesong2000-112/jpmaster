@@ -49,7 +49,7 @@
     wordCols: '表記|かな|中文释义|词性',
     quickGrammar: '详细讲解日语助词「は」和「が」的区别，给 5 组例句。',
     translatePrompt: '把这句话翻译成日语并说明语感：我今天有点累，想早点回家。',
-    exam: { name: 'JLPT', label: 'JLPT 考试倒计时' },
+    exam: { name: 'JLPT', label: 'JLPT 考试倒计时', auto: 'jlpt', hint: '官方考试：每年 7 月与 12 月的第一个周日（报名一般提前 3 个月，留意教育部考试中心通知）。' },
     sysPrompt: JA_SYS,
     chart: {
       scripts: [

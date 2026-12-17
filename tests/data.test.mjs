@@ -162,10 +162,12 @@ test('课程注册表：7 门语言齐全且元数据完整', () => {
     assert.ok(c.chart && Array.isArray(c.chart.scripts) && c.chart.scripts.length >= 1, `${where} 缺少字母表`);
     if (c.id === 'ja') {
       assert.deepEqual(Array.from(c.levels), LEVELS);
-      assert.ok(c.exam && c.exam.name === 'JLPT', '日语课程应有 JLPT 考试配置');
+      assert.ok(c.exam && c.exam.name === 'JLPT' && c.exam.auto === 'jlpt', '日语课程应有 JLPT 自动考期配置');
+      assert.ok(c.exam.hint && c.exam.label, 'JLPT 考试配置应包含 label / hint');
     } else {
       assert.deepEqual(Array.from(c.levels), CEFR);
-      assert.equal(c.exam, null, `${where} 不应有考试倒计时配置`);
+      assert.ok(c.exam && c.exam.name && c.exam.label && c.exam.hint, `${where} 应配置考试倒计时（DELE/TOPIK/DELF 等）`);
+      assert.equal(c.exam.auto, null, `${where} 非自动考期`);
       assert.ok(SCRIPT_RULES[c.script], `${where} script 类型非法：${c.script}`);
     }
   }

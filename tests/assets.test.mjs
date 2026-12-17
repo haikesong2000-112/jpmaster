@@ -40,18 +40,20 @@ test('ui.html：引用的本地资源都存在，数据脚本先于 app.js 加�
 
 test('ui.html：多语言入口与关键容器齐全', () => {
   const html = readAsset('ui.html');
-  for (const id of ['langChips', 'setLang', 'setLevel', 'setScheduler', 'setReviewLimit', 'jlptCard', 'jaLibBox', 'nonJaLibHint', 'kanaScriptSeg', 'kanaCatSeg', 'kanaTitle', 'kanaQuizTitle', 'aiHeaderTitle', 'aboutVer', 'aboutLangs', 'grammarHint']) {
+  for (const id of ['langChips', 'setLang', 'setLevel', 'setScheduler', 'setReviewLimit', 'jlptCard', 'jlptTitle', 'jaLibBox', 'nonJaLibHint', 'kanaScriptSeg', 'kanaCatSeg', 'kanaTitle', 'kanaQuizTitle', 'aiHeaderTitle', 'aboutVer', 'aboutLangs', 'grammarHint', 'gPracticeBtn', 'gWeakBtn', 'examSetHint']) {
     assert.ok(html.includes(`id="${id}"`), `ui.html 缺少 id="${id}" 的容器`);
   }
   assert.match(html, /id="tabKanaTxt"/, '底部导航应可动态切换字母表名称');
   assert.match(html, /id="quickKanaTxt"/, '首页快捷入口应可动态切换字母表名称');
 });
 
-test('app.js：多语言、调度器、AI 闭环与安全存储接线存在', () => {
+test('app.js：多语言、调度器、AI 闭环、语法练习、考试倒计时与安全存储接线存在', () => {
   const app = readAsset('app.js');
-  for (const fn of ['activeCourse', 'loadCourseData', 'switchCourse', 'applyCourseChrome', 'renderLangChips', 'wordId', 'buildBaseWords', 'validReading', 'aiSys', 'promptPresets', 'aiQuickList', 'wordAsks', 'rebuildGrammar', 'langLibIds', 'libPrefix', 'kanaKey', 'reviewPlan', 'gradeWord', 'weakWords', 'weakGrammar', 'validateGenRows', 'undoLastGen', 'initSecureKey', 'secureStoreKey']) {
+  for (const fn of ['activeCourse', 'loadCourseData', 'switchCourse', 'applyCourseChrome', 'renderLangChips', 'wordId', 'buildBaseWords', 'validReading', 'aiSys', 'promptPresets', 'aiQuickList', 'wordAsks', 'rebuildGrammar', 'langLibIds', 'libPrefix', 'kanaKey', 'reviewPlan', 'gradeWord', 'weakWords', 'weakGrammar', 'validateGenRows', 'undoLastGen', 'initSecureKey', 'secureStoreKey', 'examState', 'examLevel', 'examInfo', 'renderJlpt', 'openGramPractice', 'buildPracticeQueue', 'gPracticeGrade', 'renderGramPracticeCard', 'renderOfficialSources', 'libDownloadOfficial']) {
     assert.ok(new RegExp(`function\\s+${fn}\\s*\\(`).test(app), `app.js 缺少函数 ${fn}`);
   }
+  assert.match(app, /ExamCore\.computeExam\(cfg, examState\(\), new Date\(\)\)/, '考试倒计时应通过 ExamCore 计算');
+  assert.match(app, /GrammarCore\.buildQuestionSet\(/, '语法练习应通过 GrammarCore 生成题目');
   assert.match(app, /const COURSES = Array\.isArray\(window\.COURSES\)/, 'app.js 应从 window.COURSES 读取课程注册表');
   assert.match(app, /S\.set\.lang/, 'app.js 应持久化当前学习语言');
   assert.match(app, /S\.langLv/, 'app.js 应记住各语言上次选择的等级');

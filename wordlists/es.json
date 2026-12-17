@@ -1,0 +1,1422 @@
+{
+  "lang": "es",
+  "name": "Español",
+  "title": "语言骚舒者 · 西班牙语官方推荐词库",
+  "version": 1,
+  "count": 200,
+  "perLevel": 40,
+  "levels": [
+    "A1",
+    "A2",
+    "B1",
+    "B2",
+    "C1"
+  ],
+  "source": "语言骚舒者官方推荐词库：参照开放高频词表（hermitdave/FrequencyWords）与 CEFR 常用词范围整理，并人工校准中文释义、词性与读音规范",
+  "sourceUrl": "https://github.com/hermitdave/FrequencyWords",
+  "license": "词表整理与中文释义：MIT（随本项目发布）；词频参考来源遵循其原始开源许可",
+  "updated": "2026-12-17",
+  "note": "每行 [单词, 读音, 中文释义, 词性, 等级]；与本 App 内置 100 词互补，导入后该语言词库共 200 词",
+  "rows": [
+    [
+      "la casa",
+      "la casa",
+      "房子",
+      "名",
+      "A1"
+    ],
+    [
+      "el libro",
+      "el libro",
+      "书",
+      "名",
+      "A1"
+    ],
+    [
+      "el agua",
+      "el agua",
+      "水",
+      "名",
+      "A1"
+    ],
+    [
+      "hola",
+      "hola",
+      "你好",
+      "叹",
+      "A1"
+    ],
+    [
+      "gracias",
+      "gracias",
+      "谢谢",
+      "叹",
+      "A1"
+    ],
+    [
+      "ser",
+      "ser",
+      "是（本质、身份）",
+      "动",
+      "A1"
+    ],
+    [
+      "tener",
+      "tener",
+      "有；拥有",
+      "动",
+      "A1"
+    ],
+    [
+      "bueno",
+      "bueno",
+      "好的",
+      "形",
+      "A1"
+    ],
+    [
+      "grande",
+      "grande",
+      "大的",
+      "形",
+      "A1"
+    ],
+    [
+      "yo",
+      "yo",
+      "我",
+      "代",
+      "A1"
+    ],
+    [
+      "el pan",
+      "el pan",
+      "面包",
+      "名",
+      "A1"
+    ],
+    [
+      "la mesa",
+      "la mesa",
+      "桌子",
+      "名",
+      "A1"
+    ],
+    [
+      "la silla",
+      "la silla",
+      "椅子",
+      "名",
+      "A1"
+    ],
+    [
+      "el coche",
+      "el coche",
+      "汽车",
+      "名",
+      "A1"
+    ],
+    [
+      "la escuela",
+      "la escuela",
+      "学校",
+      "名",
+      "A1"
+    ],
+    [
+      "beber",
+      "beber",
+      "喝",
+      "动",
+      "A1"
+    ],
+    [
+      "ir",
+      "ir",
+      "去",
+      "动",
+      "A1"
+    ],
+    [
+      "ver",
+      "ver",
+      "看见",
+      "动",
+      "A1"
+    ],
+    [
+      "pequeño",
+      "pequeño",
+      "小的",
+      "形",
+      "A1"
+    ],
+    [
+      "buenos días",
+      "buenos días",
+      "早上好",
+      "叹",
+      "A1"
+    ],
+    [
+      "el padre",
+      "el padre",
+      "父亲",
+      "名",
+      "A1"
+    ],
+    [
+      "la madre",
+      "la madre",
+      "母亲",
+      "名",
+      "A1"
+    ],
+    [
+      "el niño",
+      "el niño",
+      "孩子；男孩",
+      "名",
+      "A1"
+    ],
+    [
+      "la mujer",
+      "la mujer",
+      "女人",
+      "名",
+      "A1"
+    ],
+    [
+      "el hombre",
+      "el hombre",
+      "男人",
+      "名",
+      "A1"
+    ],
+    [
+      "el día",
+      "el día",
+      "天；白天",
+      "名",
+      "A1"
+    ],
+    [
+      "la noche",
+      "la noche",
+      "夜晚",
+      "名",
+      "A1"
+    ],
+    [
+      "la mañana",
+      "la mañana",
+      "早上；上午",
+      "名",
+      "A1"
+    ],
+    [
+      "el tiempo",
+      "el tiempo",
+      "时间；天气",
+      "名",
+      "A1"
+    ],
+    [
+      "la puerta",
+      "la puerta",
+      "门",
+      "名",
+      "A1"
+    ],
+    [
+      "la ventana",
+      "la ventana",
+      "窗户",
+      "名",
+      "A1"
+    ],
+    [
+      "la calle",
+      "la calle",
+      "街道",
+      "名",
+      "A1"
+    ],
+    [
+      "el parque",
+      "el parque",
+      "公园",
+      "名",
+      "A1"
+    ],
+    [
+      "el perro",
+      "el perro",
+      "狗",
+      "名",
+      "A1"
+    ],
+    [
+      "el gato",
+      "el gato",
+      "猫",
+      "名",
+      "A1"
+    ],
+    [
+      "querer",
+      "querer",
+      "想要；爱",
+      "动",
+      "A1"
+    ],
+    [
+      "poder",
+      "poder",
+      "能够",
+      "动",
+      "A1"
+    ],
+    [
+      "saber",
+      "saber",
+      "知道；会",
+      "动",
+      "A1"
+    ],
+    [
+      "mucho",
+      "mucho",
+      "很多的；非常",
+      "形",
+      "A1"
+    ],
+    [
+      "bien",
+      "bien",
+      "好地",
+      "副",
+      "A1"
+    ],
+    [
+      "la comida",
+      "la comida",
+      "食物；饭菜",
+      "名",
+      "A2"
+    ],
+    [
+      "el trabajo",
+      "el trabajo",
+      "工作",
+      "名",
+      "A2"
+    ],
+    [
+      "la ciudad",
+      "la ciudad",
+      "城市",
+      "名",
+      "A2"
+    ],
+    [
+      "el viaje",
+      "el viaje",
+      "旅行",
+      "名",
+      "A2"
+    ],
+    [
+      "hablar",
+      "hablar",
+      "说话；讲",
+      "动",
+      "A2"
+    ],
+    [
+      "comer",
+      "comer",
+      "吃",
+      "动",
+      "A2"
+    ],
+    [
+      "vivir",
+      "vivir",
+      "居住；生活",
+      "动",
+      "A2"
+    ],
+    [
+      "ayer",
+      "ayer",
+      "昨天",
+      "副",
+      "A2"
+    ],
+    [
+      "siempre",
+      "siempre",
+      "总是",
+      "副",
+      "A2"
+    ],
+    [
+      "feliz",
+      "feliz",
+      "幸福的；快乐的",
+      "形",
+      "A2"
+    ],
+    [
+      "la familia",
+      "la familia",
+      "家庭；家人",
+      "名",
+      "A2"
+    ],
+    [
+      "el amigo",
+      "el amigo",
+      "朋友",
+      "名",
+      "A2"
+    ],
+    [
+      "la tienda",
+      "la tienda",
+      "商店",
+      "名",
+      "A2"
+    ],
+    [
+      "el dinero",
+      "el dinero",
+      "钱",
+      "名",
+      "A2"
+    ],
+    [
+      "el tren",
+      "el tren",
+      "火车",
+      "名",
+      "A2"
+    ],
+    [
+      "comprar",
+      "comprar",
+      "买",
+      "动",
+      "A2"
+    ],
+    [
+      "escribir",
+      "escribir",
+      "写",
+      "动",
+      "A2"
+    ],
+    [
+      "escuchar",
+      "escuchar",
+      "听",
+      "动",
+      "A2"
+    ],
+    [
+      "rápido",
+      "rápido",
+      "快的",
+      "形",
+      "A2"
+    ],
+    [
+      "temprano",
+      "temprano",
+      "早地",
+      "副",
+      "A2"
+    ],
+    [
+      "el hotel",
+      "el hotel",
+      "酒店",
+      "名",
+      "A2"
+    ],
+    [
+      "el restaurante",
+      "el restaurante",
+      "餐厅",
+      "名",
+      "A2"
+    ],
+    [
+      "el aeropuerto",
+      "el aeropuerto",
+      "机场",
+      "名",
+      "A2"
+    ],
+    [
+      "la estación",
+      "la estación",
+      "车站",
+      "名",
+      "A2"
+    ],
+    [
+      "el billete",
+      "el billete",
+      "票",
+      "名",
+      "A2"
+    ],
+    [
+      "el mapa",
+      "el mapa",
+      "地图",
+      "名",
+      "A2"
+    ],
+    [
+      "la ropa",
+      "la ropa",
+      "衣服",
+      "名",
+      "A2"
+    ],
+    [
+      "el zapato",
+      "el zapato",
+      "鞋子",
+      "名",
+      "A2"
+    ],
+    [
+      "la fruta",
+      "la fruta",
+      "水果",
+      "名",
+      "A2"
+    ],
+    [
+      "la verdura",
+      "la verdura",
+      "蔬菜",
+      "名",
+      "A2"
+    ],
+    [
+      "la carne",
+      "la carne",
+      "肉",
+      "名",
+      "A2"
+    ],
+    [
+      "el pescado",
+      "el pescado",
+      "鱼",
+      "名",
+      "A2"
+    ],
+    [
+      "el desayuno",
+      "el desayuno",
+      "早餐",
+      "名",
+      "A2"
+    ],
+    [
+      "la cena",
+      "la cena",
+      "晚餐",
+      "名",
+      "A2"
+    ],
+    [
+      "abrir",
+      "abrir",
+      "打开",
+      "动",
+      "A2"
+    ],
+    [
+      "cerrar",
+      "cerrar",
+      "关闭",
+      "动",
+      "A2"
+    ],
+    [
+      "caminar",
+      "caminar",
+      "走路",
+      "动",
+      "A2"
+    ],
+    [
+      "trabajar",
+      "trabajar",
+      "工作",
+      "动",
+      "A2"
+    ],
+    [
+      "estudiar",
+      "estudiar",
+      "学习",
+      "动",
+      "A2"
+    ],
+    [
+      "cansado",
+      "cansado",
+      "累的",
+      "形",
+      "A2"
+    ],
+    [
+      "la salud",
+      "la salud",
+      "健康",
+      "名",
+      "B1"
+    ],
+    [
+      "el medio ambiente",
+      "el medio ambiente",
+      "环境",
+      "名",
+      "B1"
+    ],
+    [
+      "la empresa",
+      "la empresa",
+      "公司；企业",
+      "名",
+      "B1"
+    ],
+    [
+      "el desarrollo",
+      "el desarrollo",
+      "发展",
+      "名",
+      "B1"
+    ],
+    [
+      "conseguir",
+      "conseguir",
+      "获得；做到",
+      "动",
+      "B1"
+    ],
+    [
+      "mejorar",
+      "mejorar",
+      "改善；提高",
+      "动",
+      "B1"
+    ],
+    [
+      "explicar",
+      "explicar",
+      "解释",
+      "动",
+      "B1"
+    ],
+    [
+      "aunque",
+      "aunque",
+      "虽然；尽管",
+      "连",
+      "B1"
+    ],
+    [
+      "sin embargo",
+      "sin embargo",
+      "然而；不过",
+      "副",
+      "B1"
+    ],
+    [
+      "capaz",
+      "capaz",
+      "有能力的",
+      "形",
+      "B1"
+    ],
+    [
+      "el gobierno",
+      "el gobierno",
+      "政府",
+      "名",
+      "B1"
+    ],
+    [
+      "la educación",
+      "la educación",
+      "教育",
+      "名",
+      "B1"
+    ],
+    [
+      "la cultura",
+      "la cultura",
+      "文化",
+      "名",
+      "B1"
+    ],
+    [
+      "el proyecto",
+      "el proyecto",
+      "项目",
+      "名",
+      "B1"
+    ],
+    [
+      "la reunión",
+      "la reunión",
+      "会议",
+      "名",
+      "B1"
+    ],
+    [
+      "decidir",
+      "decidir",
+      "决定",
+      "动",
+      "B1"
+    ],
+    [
+      "participar",
+      "participar",
+      "参加",
+      "动",
+      "B1"
+    ],
+    [
+      "resolver",
+      "resolver",
+      "解决",
+      "动",
+      "B1"
+    ],
+    [
+      "además",
+      "además",
+      "此外",
+      "副",
+      "B1"
+    ],
+    [
+      "necesario",
+      "necesario",
+      "必要的",
+      "形",
+      "B1"
+    ],
+    [
+      "la opinión",
+      "la opinión",
+      "意见；看法",
+      "名",
+      "B1"
+    ],
+    [
+      "la experiencia",
+      "la experiencia",
+      "经验；经历",
+      "名",
+      "B1"
+    ],
+    [
+      "la solución",
+      "la solución",
+      "解决办法",
+      "名",
+      "B1"
+    ],
+    [
+      "el problema",
+      "el problema",
+      "问题",
+      "名",
+      "B1"
+    ],
+    [
+      "la oportunidad",
+      "la oportunidad",
+      "机会",
+      "名",
+      "B1"
+    ],
+    [
+      "el cambio",
+      "el cambio",
+      "变化",
+      "名",
+      "B1"
+    ],
+    [
+      "el futuro",
+      "el futuro",
+      "未来",
+      "名",
+      "B1"
+    ],
+    [
+      "la relación",
+      "la relación",
+      "关系",
+      "名",
+      "B1"
+    ],
+    [
+      "la comunicación",
+      "la comunicación",
+      "沟通；交流",
+      "名",
+      "B1"
+    ],
+    [
+      "el objetivo",
+      "el objetivo",
+      "目标",
+      "名",
+      "B1"
+    ],
+    [
+      "lograr",
+      "lograr",
+      "实现；达到",
+      "动",
+      "B1"
+    ],
+    [
+      "evitar",
+      "evitar",
+      "避免",
+      "动",
+      "B1"
+    ],
+    [
+      "proponer",
+      "proponer",
+      "提议",
+      "动",
+      "B1"
+    ],
+    [
+      "discutir",
+      "discutir",
+      "讨论",
+      "动",
+      "B1"
+    ],
+    [
+      "organizar",
+      "organizar",
+      "组织",
+      "动",
+      "B1"
+    ],
+    [
+      "desarrollar",
+      "desarrollar",
+      "发展；开发",
+      "动",
+      "B1"
+    ],
+    [
+      "social",
+      "social",
+      "社会的",
+      "形",
+      "B1"
+    ],
+    [
+      "económico",
+      "económico",
+      "经济的",
+      "形",
+      "B1"
+    ],
+    [
+      "actual",
+      "actual",
+      "当前的",
+      "形",
+      "B1"
+    ],
+    [
+      "quizás",
+      "quizás",
+      "也许",
+      "副",
+      "B1"
+    ],
+    [
+      "la investigación",
+      "la investigación",
+      "研究；调查",
+      "名",
+      "B2"
+    ],
+    [
+      "la sociedad",
+      "la sociedad",
+      "社会",
+      "名",
+      "B2"
+    ],
+    [
+      "la tecnología",
+      "la tecnología",
+      "技术；科技",
+      "名",
+      "B2"
+    ],
+    [
+      "el presupuesto",
+      "el presupuesto",
+      "预算",
+      "名",
+      "B2"
+    ],
+    [
+      "la propuesta",
+      "la propuesta",
+      "提议；方案",
+      "名",
+      "B2"
+    ],
+    [
+      "apoyar",
+      "apoyar",
+      "支持；依靠",
+      "动",
+      "B2"
+    ],
+    [
+      "fomentar",
+      "fomentar",
+      "促进；鼓励",
+      "动",
+      "B2"
+    ],
+    [
+      "surgir",
+      "surgir",
+      "出现；产生",
+      "动",
+      "B2"
+    ],
+    [
+      "asimismo",
+      "asimismo",
+      "同样地；此外",
+      "副",
+      "B2"
+    ],
+    [
+      "imprescindible",
+      "imprescindible",
+      "不可或缺的",
+      "形",
+      "B2"
+    ],
+    [
+      "la economía",
+      "la economía",
+      "经济",
+      "名",
+      "B2"
+    ],
+    [
+      "la política",
+      "la política",
+      "政治；政策",
+      "名",
+      "B2"
+    ],
+    [
+      "la inversión",
+      "la inversión",
+      "投资",
+      "名",
+      "B2"
+    ],
+    [
+      "el análisis",
+      "el análisis",
+      "分析",
+      "名",
+      "B2"
+    ],
+    [
+      "el riesgo",
+      "el riesgo",
+      "风险",
+      "名",
+      "B2"
+    ],
+    [
+      "garantizar",
+      "garantizar",
+      "保证",
+      "动",
+      "B2"
+    ],
+    [
+      "evaluar",
+      "evaluar",
+      "评估",
+      "动",
+      "B2"
+    ],
+    [
+      "plantear",
+      "plantear",
+      "提出；阐述",
+      "动",
+      "B2"
+    ],
+    [
+      "sin duda",
+      "sin duda",
+      "毫无疑问",
+      "副",
+      "B2"
+    ],
+    [
+      "sostenible",
+      "sostenible",
+      "可持续的",
+      "形",
+      "B2"
+    ],
+    [
+      "la gestión",
+      "la gestión",
+      "管理",
+      "名",
+      "B2"
+    ],
+    [
+      "el ámbito",
+      "el ámbito",
+      "领域；范围",
+      "名",
+      "B2"
+    ],
+    [
+      "la medida",
+      "la medida",
+      "措施",
+      "名",
+      "B2"
+    ],
+    [
+      "el impacto",
+      "el impacto",
+      "影响；冲击",
+      "名",
+      "B2"
+    ],
+    [
+      "la tendencia",
+      "la tendencia",
+      "趋势",
+      "名",
+      "B2"
+    ],
+    [
+      "el indicador",
+      "el indicador",
+      "指标",
+      "名",
+      "B2"
+    ],
+    [
+      "la estrategia",
+      "la estrategia",
+      "战略；策略",
+      "名",
+      "B2"
+    ],
+    [
+      "la competencia",
+      "la competencia",
+      "竞争；能力",
+      "名",
+      "B2"
+    ],
+    [
+      "el recurso",
+      "el recurso",
+      "资源",
+      "名",
+      "B2"
+    ],
+    [
+      "la normativa",
+      "la normativa",
+      "法规；规范",
+      "名",
+      "B2"
+    ],
+    [
+      "impulsar",
+      "impulsar",
+      "推动",
+      "动",
+      "B2"
+    ],
+    [
+      "supervisar",
+      "supervisar",
+      "监督",
+      "动",
+      "B2"
+    ],
+    [
+      "optimizar",
+      "optimizar",
+      "优化",
+      "动",
+      "B2"
+    ],
+    [
+      "afrontar",
+      "afrontar",
+      "面对；应对",
+      "动",
+      "B2"
+    ],
+    [
+      "prever",
+      "prever",
+      "预见",
+      "动",
+      "B2"
+    ],
+    [
+      "vincular",
+      "vincular",
+      "联系；关联",
+      "动",
+      "B2"
+    ],
+    [
+      "eficiente",
+      "eficiente",
+      "高效的",
+      "形",
+      "B2"
+    ],
+    [
+      "complejo",
+      "complejo",
+      "复杂的",
+      "形",
+      "B2"
+    ],
+    [
+      "creciente",
+      "creciente",
+      "日益增长的",
+      "形",
+      "B2"
+    ],
+    [
+      "en cambio",
+      "en cambio",
+      "相反；另一方面",
+      "副",
+      "B2"
+    ],
+    [
+      "el acontecimiento",
+      "el acontecimiento",
+      "事件；大事",
+      "名",
+      "C1"
+    ],
+    [
+      "la incertidumbre",
+      "la incertidumbre",
+      "不确定性",
+      "名",
+      "C1"
+    ],
+    [
+      "el planteamiento",
+      "el planteamiento",
+      "阐述；设想",
+      "名",
+      "C1"
+    ],
+    [
+      "la repercusión",
+      "la repercusión",
+      "影响；反响",
+      "名",
+      "C1"
+    ],
+    [
+      "la discrepancia",
+      "la discrepancia",
+      "分歧；不一致",
+      "名",
+      "C1"
+    ],
+    [
+      "abarcar",
+      "abarcar",
+      "涵盖；包含",
+      "动",
+      "C1"
+    ],
+    [
+      "desempeñar",
+      "desempeñar",
+      "担任；扮演",
+      "动",
+      "C1"
+    ],
+    [
+      "menoscabar",
+      "menoscabar",
+      "损害；削弱",
+      "动",
+      "C1"
+    ],
+    [
+      "susceptible",
+      "susceptible",
+      "易受影响的；敏感的",
+      "形",
+      "C1"
+    ],
+    [
+      "a sabiendas",
+      "a sabiendas",
+      "明知地；故意地",
+      "副",
+      "C1"
+    ],
+    [
+      "la trayectoria",
+      "la trayectoria",
+      "轨迹；历程",
+      "名",
+      "C1"
+    ],
+    [
+      "la premisa",
+      "la premisa",
+      "前提",
+      "名",
+      "C1"
+    ],
+    [
+      "el matiz",
+      "el matiz",
+      "细微差别",
+      "名",
+      "C1"
+    ],
+    [
+      "la contrapartida",
+      "la contrapartida",
+      "补偿；对应面",
+      "名",
+      "C1"
+    ],
+    [
+      "la envergadura",
+      "la envergadura",
+      "规模；重要性",
+      "名",
+      "C1"
+    ],
+    [
+      "acarrear",
+      "acarrear",
+      "带来（后果）",
+      "动",
+      "C1"
+    ],
+    [
+      "dilucidar",
+      "dilucidar",
+      "阐明；弄清",
+      "动",
+      "C1"
+    ],
+    [
+      "soslayar",
+      "soslayar",
+      "回避；绕过",
+      "动",
+      "C1"
+    ],
+    [
+      "taxativo",
+      "taxativo",
+      "绝对的；明确的",
+      "形",
+      "C1"
+    ],
+    [
+      "de antemano",
+      "de antemano",
+      "事先；预先",
+      "副",
+      "C1"
+    ],
+    [
+      "la coyuntura",
+      "la coyuntura",
+      "形势；时机",
+      "名",
+      "C1"
+    ],
+    [
+      "el paradigma",
+      "el paradigma",
+      "范式；典范",
+      "名",
+      "C1"
+    ],
+    [
+      "el sesgo",
+      "el sesgo",
+      "偏差；偏见",
+      "名",
+      "C1"
+    ],
+    [
+      "la salvaguarda",
+      "la salvaguarda",
+      "保障；保护",
+      "名",
+      "C1"
+    ],
+    [
+      "la idiosincrasia",
+      "la idiosincrasia",
+      "特质；特性",
+      "名",
+      "C1"
+    ],
+    [
+      "el cúmulo",
+      "el cúmulo",
+      "一堆；积累",
+      "名",
+      "C1"
+    ],
+    [
+      "la disyuntiva",
+      "la disyuntiva",
+      "两难选择",
+      "名",
+      "C1"
+    ],
+    [
+      "la connotación",
+      "la connotación",
+      "内涵；言外之意",
+      "名",
+      "C1"
+    ],
+    [
+      "el trasfondo",
+      "el trasfondo",
+      "背景；深层原因",
+      "名",
+      "C1"
+    ],
+    [
+      "la zozobra",
+      "la zozobra",
+      "焦虑；不安",
+      "名",
+      "C1"
+    ],
+    [
+      "socavar",
+      "socavar",
+      "削弱；动摇",
+      "动",
+      "C1"
+    ],
+    [
+      "entrever",
+      "entrever",
+      "隐约看出",
+      "动",
+      "C1"
+    ],
+    [
+      "plasmar",
+      "plasmar",
+      "体现；塑造",
+      "动",
+      "C1"
+    ],
+    [
+      "conllevar",
+      "conllevar",
+      "意味着；带来",
+      "动",
+      "C1"
+    ],
+    [
+      "desvirtuar",
+      "desvirtuar",
+      "歪曲；使失真",
+      "动",
+      "C1"
+    ],
+    [
+      "sopesar",
+      "sopesar",
+      "权衡",
+      "动",
+      "C1"
+    ],
+    [
+      "paliar",
+      "paliar",
+      "缓解；减轻",
+      "动",
+      "C1"
+    ],
+    [
+      "inexorable",
+      "inexorable",
+      "不可阻挡的",
+      "形",
+      "C1"
+    ],
+    [
+      "apremiante",
+      "apremiante",
+      "紧迫的",
+      "形",
+      "C1"
+    ],
+    [
+      "de soslayo",
+      "de soslayo",
+      "侧目地；间接地",
+      "副",
+      "C1"
+    ]
+  ]
+}

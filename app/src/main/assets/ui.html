@@ -46,7 +46,7 @@
     <div class="card jlpt" id="jlptCard">
       <div class="jlpt-top">
         <div class="jlpt-left">
-          <div class="jlpt-label">🎯 JLPT 考试倒计时</div>
+          <div class="jlpt-label" id="jlptTitle">🎯 考试倒计时</div>
           <div class="jlpt-days"><b id="jlptDays">--</b><span>天</span></div>
           <div class="jlpt-date" id="jlptDate">正在计算…</div>
         </div>
@@ -314,8 +314,9 @@
       <div class="row-gap"><button class="btn ghost" id="setTtsTest">🔊 试听一句</button></div>
       <label class="lbl">语速 <span id="setRateVal" class="muted">0.9</span></label>
       <input id="setRate" class="input range" type="range" min="0.5" max="1.5" step="0.1" value="0.9">
-      <label class="lbl" id="lblJlptDate">JLPT 考试日期（留空 = 自动按官方 7月/12月首个周日）</label>
+      <label class="lbl" id="lblJlptDate">考试日期（日语 JLPT 留空 = 自动按官方考期；其他语言按报名场次填写）</label>
       <input id="setJlptDate" class="input" type="date">
+      <div class="hint" id="examSetHint"></div>
       <div class="row-gap"><button class="btn" id="setSave">保存设置</button></div>
     </div>
 
@@ -343,9 +344,10 @@
       <p>· 支持 <b id="aboutLangs">7</b> 门语言：日语、西班牙语、韩语、法语、德语、俄语、意大利语；首页顶部可一键切换，各语言学习进度独立保存。</p>
       <p>· 遗忘曲线：所有语言共用同一套间隔重复调度器，可在 <b>FSRS（默认）</b> 与 <b>SM-2（经典）</b> 之间切换；忘记 / 模糊 / 认识 / 秒懂实时更新下次复习时间，旧记录自动迁移不丢进度。</p>
       <p>· 复习队列：到期词按到期时间排序，每日复习上限可配置（默认 60）；超出上限的到期词会明确提示并顺延，不会被静默丢弃。</p>
-      <p>· 语法与字母表：每门语言内置离线语法点与字母表（五十音 / 谚文 / 西里尔字母 / 拉丁字母），支持等级筛选、搜索、收藏、卡片学习与测验。</p>
+      <p>· 语法与字母表：每门语言内置离线语法点与字母表（五十音 / 谚文 / 西里尔字母 / 拉丁字母），支持等级筛选、搜索、收藏、卡片学习、语法测验；新增 <b>语法练习</b>（释义 / 句型 / 结构用法 / 用法辨析 / 例句辨析 5 种题型 + 易错特训 + 错题重练）。</p>
+      <p>· 考试倒计时：日语 JLPT 自动按官方 7 月 / 12 月首个周日计算；DELE / TOPIK / DELF-DALF / Goethe / ТРКИ / CILS-CELI 按报名场次在设置中填写日期，卡片显示剩余天数、阶段提示与备考进度。</p>
       <p>· 语音：默认<b>在线语音</b>（按语言下载 mp3 并本地缓存），失败自动回退系统 TTS / 浏览器朗读；可在设置里试听与调整语速。</p>
-      <p>· 词库：内置各语言核心词 <b id="aboutCount">0</b> 词；「词库」页可联网下载扩展词表（日语内置 eggrolls JLPT 一万词），所有语言都支持自定义链接、粘贴导入与 AI 生成（结构校验 + 失败重试 + 可撤销回滚）。</p>
+      <p>· 词库：内置各语言核心词 <b id="aboutCount">0</b> 词；「词库」页可联网下载扩展词表（日语内置 eggrolls JLPT 一万词，其他语言提供仓库托管的官方推荐词库 200 词/语言），所有语言都支持自定义链接、粘贴导入与 AI 生成（结构校验 + 失败重试 + 可撤销回滚）。</p>
       <p>· AI：任意 OpenAI 兼容接口；对话自动携带当前语言的词库统计、<b>易错单词与易错语法</b>（来自你的遗忘数据），可一键「易错词特训」；API Key 在 App 中经 Android Keystore 加密保存，不随备份导出（浏览器预览环境会退回本地存储，请注意风险）。</p>
       <p class="muted">学习数据保存在本机；API Key 优先保存在系统安全存储中，仅本机可用。</p>
     </div>
@@ -362,8 +364,10 @@
       <div class="row-gap gram-actions">
         <button class="btn" id="gLearnBtn">📇 卡片学习</button>
         <button class="btn ghost" id="gQuizBtn">🎯 语法测验</button>
+        <button class="btn" id="gPracticeBtn">🖊 语法练习</button>
+        <button class="btn ghost" id="gWeakBtn">🔥 易错特训</button>
       </div>
-      <div class="hint" id="grammarHint">离线内置 JLPT N5→N1 语法：掌握接续、释义、易错点与双语例句；卡片学习按「需巩固 / 模糊 / 已掌握」记录进度。</div>
+      <div class="hint" id="grammarHint">离线内置 JLPT N5→N1 语法：掌握接续、释义、易错点与双语例句；卡片学习按「需巩固 / 模糊 / 已掌握」记录进度，语法练习支持 5 种题型与易错特训。</div>
     </div>
 
     <div class="chips" id="gLevelChips"></div>
@@ -445,6 +449,8 @@
 <script src="md.js"></script>
 <script src="scheduler.js"></script>
 <script src="lib-core.js"></script>
+<script src="exam-core.js"></script>
+<script src="grammar-core.js"></script>
 <script src="data_kana.js"></script>
 <script src="data_vocab.js"></script>
 <script src="data_grammar.js"></script>

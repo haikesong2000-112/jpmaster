@@ -16,6 +16,7 @@ window.COURSE_EXTRA.fr = {
   levels: ['A1', 'A2', 'B1', 'B2', 'C1'],
   levelNames: { A1: 'A1 入门', A2: 'A2 基础', B1: 'B1 进阶', B2: 'B2 中高级', C1: 'C1 高级' },
   levelDesc: 'CEFR A1 → C1',
+  exam: { name: 'DELF / DALF', label: 'DELF / DALF 考试倒计时', auto: null, hint: 'DELF / DALF 由法国国际教育署在各地考点按场次组织；请在设置中填写你的考试日期。' },
   chartName: '字母与发音',
   chartTitle: '法语字母表',
   quizTitle: '字母测验',

@@ -16,6 +16,8 @@ const DAY = 86400000;
 const APP_VERSION = (BRIDGE && BRIDGE.getVersion) ? BRIDGE.getVersion() : '2.1';
 const LibCore = window.LibCore || {};
 const Scheduler = window.Scheduler || null;
+const ExamCore = window.ExamCore || null;
+const GrammarCore = window.GrammarCore || null;
 /* 原生安全存储桥（Android Keystore AES-GCM）：存在时 API Key 不再写入明文 localStorage */
 const SECURE_BRIDGE = (BRIDGE && typeof BRIDGE.secureGet === 'function') ? BRIDGE : null;
 let SECURE_ACTIVE = false;
@@ -163,6 +165,7 @@ const DEFAULT_STATE = {
     ai: JSON.parse(JSON.stringify(DEFAULT_AI))
   },
   langLv: {},      // 各语言上次选中的等级 { es: 'A2', ... }
+  exams: {},       // 各语言考试倒计时 { ja: { date:'YYYY-MM-DD', level:'N2' }, es: { date:'', level:'B1' } }
   rec: {}, days: {}, streak: 0, lastDay: '', kana: {}, chat: [], fav: {}, lastProof: null,
   lastGen: null,   // 最近一次 AI 生成词库的快照，用于撤销 / 回滚
   libs: {},        // 联网下载 / AI 生成的词库  { id: { name, lv, lang, at, rows:[[w,kana,mean,pos]] } }
@@ -186,6 +189,15 @@ function mergeState(o){
   S.set.reviewLimit = Math.max(10, Math.min(500, parseInt(S.set.reviewLimit, 10) || 60));
   if(!S.lastGen || typeof S.lastGen !== 'object') S.lastGen = null;
   if(!S.langLv || typeof S.langLv !== 'object' || Array.isArray(S.langLv)) S.langLv = {};
+  if(!S.exams || typeof S.exams !== 'object' || Array.isArray(S.exams)) S.exams = {};
+  /* 旧版 JLPT 字段迁移到通用 exams.ja */
+  if(!S.exams.ja && (S.set.jlptDate || S.set.jlptLv)) S.exams.ja = { date: String(S.set.jlptDate || '').trim(), level: String(S.set.jlptLv || '').trim() };
+  Object.keys(S.exams).forEach(function(id){
+    const e = S.exams[id];
+    if(!e || typeof e !== 'object'){ delete S.exams[id]; return; }
+    e.date = typeof e.date === 'string' ? e.date.trim() : '';
+    e.level = typeof e.level === 'string' ? e.level.trim() : '';
+  });
   ['rec','days','kana','fav','aic','libs'].forEach(function(k){
     if(!S[k] || typeof S[k] !== 'object' || Array.isArray(S[k])) S[k] = {};
   });
@@ -327,76 +339,91 @@ window.__handleBack = function(){
  *  官方考试日：每年 7 月 / 12 月的第一个周日（中国大陆）
  *  可在设置里填自定义日期覆盖
  * ============================================================ */
-const JLPT_LV = ['N5','N4','N3','N2','N1'];
-
-function firstSunday(y, m){        // m: 0 起算的月份
-  const d = new Date(y, m, 1);
-  return new Date(y, m, 1 + ((7 - d.getDay()) % 7));
-}
-function jlptDates(){
-  const out = [];
-  const y = new Date().getFullYear();
-  for(let yy = y-1; yy <= y+2; yy++){ out.push(firstSunday(yy, 6)); out.push(firstSunday(yy, 11)); }
-  out.sort(function(a,b){ return a - b; });
-  return out;
-}
-function jlptInfo(){
-  const now = new Date();
-  const today0 = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-  let next = null, prev = null, custom = false;
-  const all = jlptDates();
-  const cus = String(S.set.jlptDate||'').trim();
-  if(cus){
-    const p = cus.split('-').map(Number);
-    if(p.length === 3 && p[0] > 1970){
-      const cd = new Date(p[0], p[1]-1, p[2]);
-      if(!isNaN(cd.getTime()) && cd >= today0){ next = cd; custom = true; }
-    }
-  }
-  if(!next){
-    next = all.filter(function(d){ return d >= today0; })[0] || all[all.length-1];
-  }
-  prev = all.slice().reverse().filter(function(d){ return d < today0; })[0] || all[0];
-  const days = Math.max(0, Math.round((next - today0) / DAY));
-  const span = Math.max(1, next - prev);
-  const pct = Math.max(0, Math.min(100, Math.round((today0 - prev) / span * 100)));
-  return { next:next, prev:prev, days:days, pct:pct, custom:custom };
-}
 function fmtDateCn(d){
   const w = ['日','一','二','三','四','五','六'][d.getDay()];
   return d.getFullYear() + ' 年 ' + (d.getMonth()+1) + ' 月 ' + d.getDate() + ' 日（周' + w + '）';
 }
-function jlptLevel(){ const lv = S.set.jlptLv || S.set.level || 'N5'; return JLPT_LV.includes(lv) ? lv : 'N5'; }
 
+/* ---------------- 通用考试倒计时（exam-core.js） ----------------
+   JLPT 自动按官方 7 月 / 12 月第一个周日计算；
+   DELE / TOPIK / DELF-DALF / Goethe / ТРКИ / CILS-CELI 由用户填写报名场次日期；
+   每门语言独立保存 { date, level }（S.exams[lang]）。 */
+function examState(id){
+  id = id || activeId;
+  if(!S.exams) S.exams = {};
+  if(!S.exams[id] || typeof S.exams[id] !== 'object') S.exams[id] = { date:'', level:'' };
+  return S.exams[id];
+}
+function examLevel(){
+  const C = activeCourse();
+  const st = examState();
+  let lv = st.level || S.set.level;
+  if(!C.levels.includes(lv)) lv = C.levels.includes(S.set.level) ? S.set.level : C.levels[0];
+  return lv;
+}
+function examInfo(){
+  const C = activeCourse();
+  const cfg = C.exam || { name: (C.name || '') + ' 考试', label: (C.name || '') + ' 考试倒计时', hint: '' };
+  if(ExamCore && ExamCore.computeExam) return ExamCore.computeExam(cfg, examState(), new Date());
+  return { name: cfg.name, label: cfg.label, hint: cfg.hint || '', hasDate:false, ended:false, custom:false, auto:false, next:null, prev:null, days:null, pct:0, dateStr:'' };
+}
+function examPhaseHint(info){
+  if(!info.hasDate) return '';
+  if(info.ended) return '考期已过，可在设置里更新下一次考试日期。';
+  const d = info.days;
+  if(d <= 7) return '⚡ 只剩不到一周！只做真题和错题复盘，别开新词。';
+  if(d <= 30) return '📌 最后一个月：真题套卷 + 错题本，重点复盘错题与薄弱语法。';
+  if(d <= 90) return '📖 冲刺期：按等级把语法 / 词汇过完，开始刷真题。';
+  return '提前规划：先把当前等级词汇和语法过一遍，考前 3 个月进入真题冲刺。';
+}
 function renderJlpt(){
   const card = $('#jlptCard'); if(!card) return;
   const C = activeCourse();
-  /* 只有带考试配置的课程（如日语 JLPT）显示倒计时卡 */
-  if(!C.exam){ card.style.display = 'none'; return; }
+  const ex = C.exam || { name: (C.name || '') + ' 考试', label: (C.name || '') + ' 考试倒计时', hint: '' };
   card.style.display = '';
-  const info = jlptInfo();
-  const lv = jlptLevel();
-  $('#jlptDays').textContent = info.days;
-  $('#jlptDate').textContent = (info.custom ? '自定义考期 · ' : '下一场 · ') + fmtDateCn(info.next);
-  $('#jlptLv').textContent = '目标 ' + lv;
-  $('#jlptBar').style.width = info.pct + '%';
-  $('#jlptPct').textContent = '备考进度 ' + info.pct + '%';
-
+  const info = examInfo();
+  const lv = examLevel();
+  const title = $('#jlptTitle'); if(title) title.textContent = '🎯 ' + (ex.label || (ex.name + ' 考试倒计时'));
+  if(!info.hasDate){
+    card.classList.add('exam-empty');
+    $('#jlptDays').textContent = '—';
+    $('#jlptDate').textContent = '尚未设置 ' + ex.name + ' 考试日期 · 点击卡片去设置';
+    $('#jlptLv').textContent = '目标 ' + lv;
+    $('#jlptBar').style.width = '0%';
+    $('#jlptPct').textContent = '待设置考期';
+  } else {
+    card.classList.remove('exam-empty');
+    $('#jlptDays').textContent = info.days;
+    $('#jlptDate').textContent = info.ended ? ('考期已过 · ' + fmtDateCn(info.next) + '（可在设置更新）') : ((info.custom ? '自定义考期 · ' : '下一场 · ') + fmtDateCn(info.next));
+    $('#jlptLv').textContent = '目标 ' + lv;
+    $('#jlptBar').style.width = info.pct + '%';
+    $('#jlptPct').textContent = '备考进度 ' + info.pct + '%';
+  }
   const chips = $('#jlptChips');
   if(chips){
-    chips.innerHTML = JLPT_LV.map(function(l){ return '<button data-lv="'+l+'" class="'+(l===lv?'on':'')+'">'+l+'</button>'; }).join('');
+    chips.innerHTML = C.levels.map(function(l){ return '<button data-lv="'+l+'" class="'+(l===lv?'on':'')+'">'+l+'</button>'; }).join('');
     chips.querySelectorAll('button').forEach(function(b){
-      b.onclick = function(){ S.set.jlptLv = b.dataset.lv; saveState(); renderJlpt(); refreshHome(); };
+      b.onclick = function(){
+        const st = examState(); st.level = b.dataset.lv;
+        if(activeId === 'ja') S.set.jlptLv = b.dataset.lv;
+        saveState(); renderJlpt(); refreshHome();
+      };
     });
   }
   const hint = $('#jlptHint');
   if(hint){
-    let t = '官方考试：每年 7 月与 12 月的第一个周日（报名一般提前 3 个月，留意教育部考试中心通知）。';
-    if(info.days <= 7) t = '⚡ 只剩不到一周！这几天只做真题和错题复盘，别开新词。';
-    else if(info.days <= 30) t = '📌 最后一个月：真题套卷 + 错题本，重点看听力和读解。';
-    else if(info.days <= 90) t = '📖 冲刺期：按等级把语法/词汇过完，开始刷真题。';
-    hint.textContent = t + (info.custom ? '（当前用的是设置里填的自定义考期）' : '');
+    let t = ex.hint || (ex.name + ' 考试安排请以官方通知为准。');
+    if(!info.hasDate) t += ' 请点击卡片（或去「设置 → ' + ex.name + ' 考试日期」）填写考试日期后开始倒计时。';
+    else {
+      t += ' ' + examPhaseHint(info);
+      if(info.custom && info.auto) t += '（当前使用设置里填写的自定义考期）';
+    }
+    hint.textContent = t;
   }
+  card.onclick = function(ev){
+    if(ev.target && ev.target.closest && ev.target.closest('button')) return;
+    if(!info.hasDate){ switchView('set'); toast('请在设置里填写「' + ex.name + ' 考试日期」'); }
+  };
 }
 
 
@@ -1223,7 +1250,7 @@ let G_LV = 'N5';
 let G_FILTER = 'all';
 let G_KW = '';
 let GSHEET = { id:null };
-let GS = { on:false, mode:'learn', queue:[], idx:0, revealed:false, right:0, wrong:0, opts:null, picked:null, qdir:'w2m' };
+let GS = { on:false, mode:'learn', practiceMode:'mixed', queue:[], idx:0, revealed:false, right:0, wrong:0, opts:null, picked:null, qdir:'w2m', answered:false, wrongItems:[], summaryCounted:false };
 
 function grec(id){ return (S.grammar && S.grammar.rec) ? S.grammar.rec[id] : undefined; }
 function gEnsure(id){
@@ -1280,7 +1307,7 @@ function renderGrammar(){
     stats.innerHTML = '<div class="gram-stat"><b>' + all.length + '</b><small>语法总量</small></div>'
       + '<div class="gram-stat"><b>' + learned + '</b><small>已学习</small></div>'
       + '<div class="gram-stat"><b>' + mastered + '</b><small>已掌握</small></div>'
-      + '<div class="gram-stat"><b>' + (right + wrong ? acc + '%' : '—') + '</b><small>测验正确率</small></div>';
+      + '<div class="gram-stat"><b>' + (right + wrong ? acc + '%' : '—') + '</b><small>练习正确率</small></div>';
   }
   const lvc = $('#gLevelChips');
   if(lvc){
@@ -1429,10 +1456,40 @@ function gBuildOpts(x, dir){
 function openGramStudy(mode){
   const q = gQueueFor(mode);
   if(!q.length){ toast('当前筛选下没有语法点，换个等级试试'); return; }
-  GS = { on:true, mode:mode, queue:q, idx:0, revealed:false, right:0, wrong:0, opts:null, picked:null, qdir:'w2m' };
+  GS = { on:true, mode:mode, practiceMode:'mixed', queue:q, idx:0, revealed:false, right:0, wrong:0, opts:null, picked:null, qdir:'w2m', answered:false, wrongItems:[], summaryCounted:false };
   const el = $('#gramStudy'); if(el) el.classList.remove('hidden');
   document.body.classList.add('studying');
   renderGramStudy();
+}
+
+/* ---------- 语法练习（grammar-core.js：多题型 + 易错特训） ---------- */
+function buildPracticeQueue(mode){
+  if(!GrammarCore || !GrammarCore.buildQuestionSet) return [];
+  return GrammarCore.buildQuestionSet(GRAMMAR, (S.grammar && S.grammar.rec) || {}, {
+    level: G_LV, count: 10, mode: mode === 'weak' ? 'weak' : 'mixed', connLabel: connLabel()
+  });
+}
+function openGramPractice(mode){
+  mode = mode === 'weak' ? 'weak' : 'mixed';
+  let qs = buildPracticeQueue(mode);
+  if(!qs.length){ toast('当前等级没有可练习的语法点，换个等级或先添加语法'); return; }
+  GS = { on:true, mode:'practice', practiceMode:mode, queue:qs, idx:0, revealed:true, right:0, wrong:0, opts:null, picked:null, qdir:'w2m', answered:false, wrongItems:[], summaryCounted:false };
+  const el = $('#gramStudy'); if(el) el.classList.remove('hidden');
+  document.body.classList.add('studying');
+  renderGramStudy();
+}
+function gPracticeGrade(q, ok){
+  const r = gEnsure(q.gid);
+  r.seen = (r.seen || 0) + 1;
+  r.reps = (r.reps || 0) + 1;
+  r.last = Date.now();
+  if(ok){ r.right = (r.right || 0) + 1; if(r.state === 0) r.state = 1; GS.right++; }
+  else { r.wrong = (r.wrong || 0) + 1; r.state = 0; GS.wrong++; GS.wrongItems.push({ gid:q.gid, g:q.g, mean:q.mean, lv:q.lv }); }
+  if(!S.grammar.practice || typeof S.grammar.practice !== 'object') S.grammar.practice = { sessions:0, total:0, right:0 };
+  S.grammar.practice.total = (S.grammar.practice.total || 0) + 1;
+  if(ok) S.grammar.practice.right = (S.grammar.practice.right || 0) + 1;
+  try{ const d = dayRec(); d.g = (d.g || 0) + 1; }catch(e){}
+  saveState();
 }
 function closeGramStudy(){
   GS.on = false;
@@ -1442,6 +1499,8 @@ function closeGramStudy(){
 }
 if($('#gLearnBtn')) $('#gLearnBtn').onclick = function(){ openGramStudy('learn'); };
 if($('#gQuizBtn')) $('#gQuizBtn').onclick = function(){ openGramStudy('quiz'); };
+if($('#gPracticeBtn')) $('#gPracticeBtn').onclick = function(){ openGramPractice('mixed'); };
+if($('#gWeakBtn')) $('#gWeakBtn').onclick = function(){ openGramPractice('weak'); };
 if($('#gSearch')) $('#gSearch').oninput = function(){ G_KW = this.value || ''; renderGrammar(); };
 if($('#gstClose')) $('#gstClose').onclick = closeGramStudy;
 
@@ -1466,10 +1525,16 @@ function renderGramStudy(){
   if(modes){
     modes.innerHTML = '<button class="stm' + (GS.mode === 'learn' ? ' on' : '') + '" data-gm="learn">📇 卡片学习</button>'
       + '<button class="stm' + (GS.mode === 'quiz' ? ' on' : '') + '" data-gm="quiz">🎯 语法测验</button>'
+      + '<button class="stm' + (GS.mode === 'practice' ? ' on' : '') + '" data-gm="practice">🖊 语法练习' + (GS.mode === 'practice' ? (GS.practiceMode === 'weak' ? ' · 易错特训' : ' · 混合') : '') + '</button>'
       + (GS.mode === 'quiz' ? '<span class="stm-sep"></span><button class="stm lang" id="gstDir">' + (GS.qdir === 'w2m' ? '看语法选释义' : '看释义选语法') + '</button>' : '')
       + '<span class="stm-sep"></span><span class="stm" style="pointer-events:none">' + (G_LV === 'ALL' ? '全部等级' : G_LV) + '</span>';
     modes.querySelectorAll('[data-gm]').forEach(function(b){
-      b.onclick = function(){ if(GS.mode !== b.dataset.gm) openGramStudy(b.dataset.gm); };
+      b.onclick = function(){
+        const m = b.dataset.gm;
+        if(GS.mode === m && m !== 'practice') return;
+        if(m === 'practice'){ if(GS.mode !== 'practice' || GS.practiceMode !== 'mixed') openGramPractice('mixed'); }
+        else openGramStudy(m);
+      };
     });
     const db = $('#gstDir');
     if(db) db.onclick = function(){ GS.qdir = GS.qdir === 'w2m' ? 'm2w' : 'w2m'; GS.opts = null; GS.picked = null; renderGramStudy(); };
@@ -1478,24 +1543,48 @@ function renderGramStudy(){
   if(!body || !acts) return;
 
   if(GS.idx >= total){
+    if(GS.mode === 'practice' && !GS.summaryCounted){
+      GS.summaryCounted = true;
+      if(S.grammar && S.grammar.practice){ S.grammar.practice.sessions = (S.grammar.practice.sessions || 0) + 1; saveState(); }
+    }
     const acc = (GS.right + GS.wrong) ? Math.round(GS.right / (GS.right + GS.wrong) * 100) : 0;
+    const wrongHtml = (GS.mode === 'practice' && GS.wrongItems && GS.wrongItems.length)
+      ? '<div class="gp-wrong-list"><b>易错回顾</b>' + GS.wrongItems.slice(0, 6).map(function(w){ return '<div>· ' + esc(w.g) + ' — ' + esc(w.mean) + '</div>'; }).join('') + (GS.wrongItems.length > 6 ? '<div>… 共 ' + GS.wrongItems.length + ' 条</div>' : '') + '</div>'
+      : '';
     body.innerHTML = '<div class="st-card st-finish" style="--h:210">'
-      + '<div class="st-finish-ico">' + (GS.mode === 'quiz' ? '🎯' : '🎉') + '</div>'
-      + '<div class="st-finish-t">本轮完成 ' + total + ' 个语法点</div>'
+      + '<div class="st-finish-ico">' + (GS.mode === 'quiz' ? '🎯' : GS.mode === 'practice' ? '🖊' : '🎉') + '</div>'
+      + '<div class="st-finish-t">' + (GS.mode === 'practice' ? ('本轮完成 ' + total + ' 道语法练习') : ('本轮完成 ' + total + ' 个语法点')) + '</div>'
       + '<div class="st-finish-s">' + (GS.mode === 'quiz'
           ? ('答对 ' + GS.right + ' · 答错 ' + GS.wrong + ' · 正确率 ' + acc + '%')
-          : ('已掌握 ' + GS.right + ' · 需巩固 ' + GS.wrong)) + '</div></div>';
-    acts.innerHTML = '<button class="btn ghost" id="gstAgain">再来一轮</button><button class="btn" id="gstDone">完成</button>';
+          : GS.mode === 'practice'
+            ? ('答对 ' + GS.right + ' · 答错 ' + GS.wrong + ' · 正确率 ' + acc + '%')
+            : ('已掌握 ' + GS.right + ' · 需巩固 ' + GS.wrong)) + '</div>'
+      + wrongHtml + '</div>';
+    acts.innerHTML = '<button class="btn ghost" id="gstAgain">再来一轮</button>'
+      + (GS.mode === 'practice' && GS.wrongItems && GS.wrongItems.length ? '<button class="btn ghost" id="gpRetryWrong">🔁 只练错题</button>' : '')
+      + '<button class="btn" id="gstDone">完成</button>';
     const ag = $('#gstAgain'); if(ag) ag.onclick = function(){
+      if(GS.mode === 'practice'){ openGramPractice(GS.practiceMode || 'mixed'); return; }
       const q = gQueueFor(GS.mode);
       if(!q.length){ toast('当前筛选下没有语法点'); return; }
       GS.queue = q; GS.idx = 0; GS.right = 0; GS.wrong = 0; GS.revealed = false; GS.opts = null; GS.picked = null;
+      renderGramStudy();
+    };
+    const rw = $('#gpRetryWrong');
+    if(rw) rw.onclick = function(){
+      const wrong = GS.wrongItems.slice();
+      const qs = wrong.map(function(w, i){
+        return GrammarCore.buildQuestion(GMAP[w.gid], GRAMMAR, GrammarCore.TYPES[i % GrammarCore.TYPES.length], Math.random, connLabel());
+      }).filter(Boolean);
+      if(!qs.length) return;
+      GS = { on:true, mode:'practice', practiceMode:'wrong', queue:qs, idx:0, revealed:true, right:0, wrong:0, opts:null, picked:null, qdir:'w2m', answered:false, wrongItems:[], summaryCounted:false };
       renderGramStudy();
     };
     const dn = $('#gstDone'); if(dn) dn.onclick = closeGramStudy;
     return;
   }
 
+  if(GS.mode === 'practice'){ renderGramPracticeCard(body, acts); return; }
   const x = GS.queue[GS.idx];
   const r = grec(x.id) || {};
   const hue = (hueOf(x.g) + 200) % 360;
@@ -1574,6 +1663,46 @@ function renderGramStudy(){
   });
 }
 
+/* ---------- 语法练习卡片（多题型，即时解析） ---------- */
+function renderGramPracticeCard(body, acts){
+  const q = GS.queue[GS.idx];
+  if(!q){ body.innerHTML = '<div class="empty">题目加载失败</div>'; return; }
+  const hue = (hueOf(q.g) + 240) % 360;
+  const isPatternStem = q.type === 'pattern';
+  let h = '<div class="st-card g-card" style="--h:' + hue + '">'
+    + '<div class="st-toprow"><span class="st-tag">' + esc(q.lv) + ' 语法练习</span><span class="st-tag dim">' + esc(q.typeName) + '</span></div>'
+    + (isPatternStem
+        ? '<div class="g-mean big">' + esc(q.mean) + '</div>'
+        : '<div class="g-pattern' + (q.type === 'example' || q.type === 'note' ? ' small' : '') + '">' + esc(q.g) + '</div>')
+    + '<div class="g-kicker">' + esc(q.kicker) + '</div>';
+  if(GS.answered){
+    const ok = GS.picked === q.answer;
+    h += '<div class="gp-feedback ' + (ok ? 'ok' : 'bad') + '">' + (ok ? '✅ 回答正确' : '❌ 正确答案：' + esc(q.answer)) + '</div>'
+      + '<div class="gp-exp">' + esc(q.explain) + '</div>';
+  }
+  h += '</div>';
+  body.innerHTML = h;
+  if(GS.answered){
+    acts.innerHTML = '<button class="btn" id="gpNext">' + (GS.idx + 1 >= GS.queue.length ? '查看结果 →' : '下一题 →') + '</button>';
+    const nx = $('#gpNext');
+    if(nx) nx.onclick = function(){ GS.idx++; GS.picked = null; GS.answered = false; renderGramStudy(); };
+    return;
+  }
+  acts.innerHTML = '<div class="st-opts">' + q.options.map(function(o){
+    return '<button class="st-opt g-opt" data-gpo="' + esc(o) + '">' + esc(o) + '</button>';
+  }).join('') + '</div>';
+  acts.querySelectorAll('.st-opt').forEach(function(b){
+    b.onclick = function(){
+      if(GS.answered) return;
+      const val = b.dataset.gpo;
+      const ok = val === q.answer;
+      GS.picked = val; GS.answered = true;
+      gPracticeGrade(q, ok);
+      renderGramPracticeCard(body, acts);
+    };
+  });
+}
+
 /* ============================================================
  *  词库中心：联网下载 / 自定义链接 / 粘贴导入 / AI 生成 + AI 翻译
  *  BASE_WORDS（内置词库快照）与 LIB_LVS / LIB_NAME 由 loadCourseData() 按当前语言重建
@@ -1613,6 +1742,105 @@ function langLibIds(lang){ lang = lang || activeId; return Object.keys(S.libs ||
 /* 词库 id 前缀：日语保持 v1.9 的旧 id（jlpt-n3 / paste-n5 …），其他语言加「语言:」前缀 */
 function libPrefix(base){ return activeId === 'ja' ? base : (activeId + ':' + base); }
 function isJaCourse(){ return activeId === 'ja'; }
+
+/* ---------- 官方推荐词库（其他 6 门语言，数据托管在仓库 wordlists/*.json） ---------- */
+const OFFICIAL_WORDLISTS = {
+  es: { total: 200, perLevel: 40, file: 'wordlists/es.json' },
+  ko: { total: 200, perLevel: 40, file: 'wordlists/ko.json' },
+  fr: { total: 200, perLevel: 40, file: 'wordlists/fr.json' },
+  de: { total: 200, perLevel: 40, file: 'wordlists/de.json' },
+  ru: { total: 200, perLevel: 40, file: 'wordlists/ru.json' },
+  it: { total: 200, perLevel: 40, file: 'wordlists/it.json' }
+};
+const OFFICIAL_CACHE = {};
+let OFFICIAL_BUSY = false;
+function officialWordlistUrls(C){
+  const info = OFFICIAL_WORDLISTS[C.id]; if(!info) return [];
+  const f = info.file;
+  return [
+    'https://cdn.jsdelivr.net/gh/haikesong2000-112/jpmaster@main/' + f,
+    'https://raw.githubusercontent.com/haikesong2000-112/jpmaster/main/' + f,
+    'https://ghproxy.net/https://raw.githubusercontent.com/haikesong2000-112/jpmaster/main/' + f
+  ];
+}
+function officialRowsFor(data, lv){
+  if(!data || !Array.isArray(data.rows)) return [];
+  return data.rows.map(function(r){
+    return [String(r[0] || '').trim(), String(r[1] || '').trim(), String(r[2] || '').trim(), String(r[3] || '名').trim(), String(r[4] || '').trim().toUpperCase()];
+  }).filter(function(r){ return r[0] && r[2] && (!lv || lv === 'ALL' || r[4] === lv); });
+}
+function renderOfficialSources(){
+  const C = activeCourse();
+  const box = $('#officialLibList');
+  if(!box) return;
+  const info = OFFICIAL_WORDLISTS[C.id];
+  if(!info){ box.innerHTML = ''; return; }
+  let installedN = 0, installedAny = false;
+  C.levels.forEach(function(lv){
+    const L = S.libs[libPrefix('official-' + lv.toLowerCase())];
+    if(L){ installedAny = true; installedN += (L.rows || []).length; }
+  });
+  let html = '<button class="btn lib-all" data-off="ALL">' + (installedAny ? '⬇ 更新全部官方词库（' : '⬇ 一键导入全部官方词库（') + esc(C.name) + ' · ' + info.total + ' 词）</button>';
+  html += C.levels.map(function(lv){
+    const id = libPrefix('official-' + lv.toLowerCase());
+    const L = S.libs[id];
+    return '<div class="lib-item">'
+      + '<div class="lib-ico">' + esc(lv) + '</div>'
+      + '<div class="lib-info"><div class="lib-name">' + esc(C.name) + ' 官方推荐词库 · ' + esc(lv) + '</div>'
+      + '<div class="lib-desc">' + (L ? ('已入库 <b>' + (L.rows || []).length + '</b> 词（可更新）') : ('官方校准中文释义 · ' + info.perLevel + ' 词')) + '</div></div>'
+      + '<button class="btn tiny' + (L ? ' ghost' : '') + '" data-off="' + esc(lv) + '">' + (L ? '更新' : '下载') + '</button>'
+      + (L ? '<button class="btn tiny ghost" data-libdel="' + esc(id) + '">删除</button>' : '')
+      + '</div>';
+  }).join('');
+  html += '<div class="hint">数据来源：仓库 <code>' + esc(info.file) + '</code>（' + info.total + ' 词，A1–C1 每级 ' + info.perLevel + ' 词；由项目参照开放高频词表与 CEFR 常用词范围整理，并人工校准中文释义与词性）。下载走原生网络桥 / 浏览器网络，不受跨域限制。</div>';
+  if(installedAny) html += '<div class="hint">已导入官方词库 ' + installedN + ' 词；导入的等级可在「已安装联网 / AI 词库」中管理。</div>';
+  box.innerHTML = html;
+  box.querySelectorAll('[data-off]').forEach(function(b){
+    b.onclick = function(){ libDownloadOfficial(b.dataset.off); };
+  });
+  box.querySelectorAll('[data-libdel]').forEach(function(b){
+    b.onclick = function(){ libRemove(b.dataset.libdel); };
+  });
+}
+async function libDownloadOfficial(targetLv){
+  const C = activeCourse();
+  if(!OFFICIAL_WORDLISTS[C.id]) return;
+  if(OFFICIAL_BUSY) return toast('正在下载官方词库，请稍候…');
+  OFFICIAL_BUSY = true;
+  try{
+    let data = OFFICIAL_CACHE[C.id];
+    if(!data){
+      toast('下载官方词库中…');
+      const urls = officialWordlistUrls(C);
+      let raw = null;
+      for(let i = 0; i < urls.length; i++){
+        const txt = await libFetchText(urls[i]);
+        if(txt && String(txt).trim().charAt(0) === '{'){ raw = txt; break; }
+      }
+      if(!raw) throw new Error('下载失败（三个镜像均不可用，请检查网络后重试）');
+      try{ data = JSON.parse(raw); }catch(e){ throw new Error('词库文件不是合法 JSON'); }
+      if(!data || !Array.isArray(data.rows) || !data.rows.length) throw new Error('词库文件内容为空或格式不符');
+      OFFICIAL_CACHE[C.id] = data;
+    }
+    const levels = (targetLv && targetLv !== 'ALL') ? [targetLv] : C.levels;
+    let sum = 0; const parts = [];
+    levels.forEach(function(lv){
+      const rows = officialRowsFor(data, lv).map(function(r){ return r.slice(0, 4); });
+      if(!rows.length) return;
+      const id = libPrefix('official-' + lv.toLowerCase());
+      libInstall(id, '官方词库 · ' + lv, lv, rows);
+      sum += rows.length; parts.push(lv + ' ' + rows.length);
+    });
+    if(!sum) throw new Error('没有解析出 ' + (targetLv === 'ALL' ? '任何' : targetLv) + ' 级词条');
+    renderLib(); refreshHome(); renderVocab();
+    toast('✅ 官方词库已导入 ' + sum + ' 词（' + parts.join(' / ') + '）', 3800);
+  }catch(e){
+    toast('失败：' + e.message, 4200);
+  }finally{
+    OFFICIAL_BUSY = false;
+    renderOfficialSources();
+  }
+}
 
 /* ---------- 网络 ---------- */
 function looksLikeHtml(s){
@@ -2200,6 +2428,7 @@ function aiTranslateLib(id){ return aiTranslateLibs([id]); }
 /* ---------- 渲染词库页 ---------- */
 function renderLib(){
   const C = activeCourse();
+  renderOfficialSources();
   /* 统计 */
   const byLv = {};
   WORDS.forEach(function(w){ byLv[w.lv] = (byLv[w.lv] || 0) + 1; });
@@ -2836,23 +3065,33 @@ function applyCourseChrome(){
   setText('#kanaTitle', C.chartTitle || C.chartName || '字母表');
   setText('#kanaQuizTitle', C.quizTitle || '字母测验');
   setText('#aiHeaderTitle', '🤖 AI ' + C.name + '老师');
-  setText('#grammarHint', '离线内置' + C.name + ' ' + C.levelDesc + ' 语法：掌握结构、释义、易错点与双语例句；卡片学习按「需巩固 / 模糊 / 已掌握」记录进度。');
+  setText('#grammarHint', '离线内置' + C.name + ' ' + C.levelDesc + ' 语法：掌握结构、释义、易错点与双语例句；卡片学习按「需巩固 / 模糊 / 已掌握」记录进度，语法练习支持 5 种题型与易错特训。');
   setText('#aboutVer', '语言骚舒者 v' + APP_VERSION);
 
-  /* 首页 JLPT 倒计时卡：仅带考试配置的课程（日语 JLPT）显示 */
-  setDisp('#jlptCard', !!C.exam);
-  /* 设置里的 JLPT 日期 */
-  setDisp('#lblJlptDate', !!C.exam);
-  setDisp('#setJlptDate', !!C.exam);
+  /* 首页考试倒计时卡：所有语言都显示（日语 JLPT 自动考期；其他语言引导填写报名场次） */
+  setDisp('#jlptCard', true);
+  const exCfg = C.exam || { name: C.name + ' 考试', label: C.name + ' 考试倒计时', hint: '' };
+  const exTitle = $('#jlptTitle'); if(exTitle) exTitle.textContent = '🎯 ' + (exCfg.label || (exCfg.name + ' 考试倒计时'));
+  /* 设置里的考试日期 */
+  setDisp('#lblJlptDate', true);
+  setDisp('#setJlptDate', true);
+  setText('#lblJlptDate', isJa ? 'JLPT 考试日期（留空 = 自动按官方 7月/12月首个周日）' : (exCfg.name + ' 考试日期（按你报名的场次填写；留空 = 待设置）'));
+  setText('#examSetHint', exCfg.hint || '');
 
   /* 词库页：日语显示内置在线词表源；其他语言显示说明卡片 */
   setDisp('#jaLibBox', isJa);
   const nj = $('#nonJaLibHint');
   if(nj){
     setDisp('#nonJaLibHint', !isJa);
-    nj.innerHTML = '<b>🌐 ' + esc(C.name) + '扩展词库</b>'
-      + '<div class="hint" style="margin-top:6px">内置词库已包含 ' + esc(C.name) + ' ' + esc(C.levelDesc) + ' 基础词汇。需要更多词汇时，可用下方 <b>🤖 AI 生成词库</b>（按等级一次生成一批）、<b>📋 粘贴导入</b> 或 <b>🔗 自定义链接导入</b>；'
-      + '每行格式：<code>' + esc(C.wordCols) + '|等级</code>，例：<code>' + esc(C.genExample) + '|' + esc(C.levels[0]) + '</code>。</div>';
+    if(!isJa){
+      const info = OFFICIAL_WORDLISTS[C.id];
+      nj.innerHTML = '<div class="row-between"><b>🌐 ' + esc(C.name) + ' 官方推荐词库</b><span class="pill">' + (info ? info.total + ' 词 · ' + info.perLevel + ' 词/级' : '扩展词库') + '</span></div>'
+        + '<div id="officialLibList" class="lib-list" style="margin-top:8px"></div>'
+        + '<div class="hint" style="margin-top:8px">内置词库已包含 ' + esc(C.name) + ' ' + esc(C.levelDesc) + ' 基础词汇。也可以用下方 <b>🤖 AI 生成词库</b>、<b>📋 粘贴导入</b> 或 <b>🔗 自定义链接导入</b> 扩充；每行格式：<code>' + esc(C.wordCols) + '|等级</code>，例：<code>' + esc(C.genExample) + '|' + esc(C.levels[0]) + '</code>。</div>';
+      renderOfficialSources();
+    } else {
+      nj.innerHTML = '';
+    }
   }
 
   /* 词库浏览的排序与搜索文案 */
@@ -2955,7 +3194,7 @@ function fillSettings(){
   $('#setLevel').value = (S.set.level === 'ALL' || !C.levels.includes(S.set.level)) ? C.levels[0] : S.set.level;
   $('#setTheme').value = S.set.theme;
   $('#setTts').value = S.set.ttsMode || 'online';
-  $('#setJlptDate').value = S.set.jlptDate || '';
+  $('#setJlptDate').value = examState(activeId).date || '';
   $('#setDefLang').value = (S.set.defLang === 'en') ? 'en' : 'zh';
   if($('#setScheduler')) $('#setScheduler').value = schedulerId();
   if($('#setReviewLimit')) $('#setReviewLimit').value = S.set.reviewLimit;
@@ -2974,7 +3213,14 @@ $('#setSave').onclick = ()=>{
   S.set.theme = $('#setTheme').value;
   S.set.ttsMode = $('#setTts').value;
   S.set.rate = parseFloat($('#setRate').value)||0.9;
-  S.set.jlptDate = ($('#setJlptDate').value||'').trim();
+  const examDateVal = ($('#setJlptDate').value||'').trim();
+  if(examDateVal && ExamCore && typeof ExamCore.parseYmd === 'function' && !ExamCore.parseYmd(examDateVal)){
+    toast('考试日期格式不正确，请重新选择'); return;
+  }
+  const exSt = examState(activeId);
+  exSt.date = examDateVal;
+  if(!exSt.level) exSt.level = S.set.level;
+  if(activeId === 'ja') S.set.jlptDate = examDateVal;
   S.set.defLang = $('#setDefLang').value === 'en' ? 'en' : 'zh';
   if($('#setScheduler')) S.set.scheduler = $('#setScheduler').value === 'sm2' ? 'sm2' : 'fsrs';
   if($('#setReviewLimit')) S.set.reviewLimit = Math.max(10, Math.min(500, parseInt($('#setReviewLimit').value, 10) || 60));
@@ -2986,7 +3232,7 @@ $('#setSave').onclick = ()=>{
     toast('设置已保存，已切换到「' + activeCourse().name + '」');
     return;
   }
-  applyTheme(); saveState(); renderLevelChips(); refreshHome(); renderVocab(); toast('设置已保存' + (prevScheduler !== schedulerId() ? ('，复习算法已切换为 ' + schedulerLabel() + '（旧记录已自动迁移）') : ''));
+  applyTheme(); saveState(); renderLevelChips(); refreshHome(); renderVocab(); fillSettings(); renderJlpt(); toast('设置已保存' + (prevScheduler !== schedulerId() ? ('，复习算法已切换为 ' + schedulerLabel() + '（旧记录已自动迁移）') : ''));
 };
 /* ---------- 导出 / 导入（大词库不会卡死：默认不导出词条，异步生成 + 截断预览 + 原生剪贴板） ---------- */
 let EXPORT_TEXT = '';
@@ -2995,7 +3241,7 @@ function buildExport(full){
   const setCopy = Object.assign({}, S.set);
   setCopy.ai = Object.assign({}, S.set.ai, { key: '' });
   const o = {
-    ver: S.ver, set: setCopy, langLv: S.langLv, rec: S.rec, days: S.days, streak: S.streak, lastDay: S.lastDay,
+    ver: S.ver, set: setCopy, langLv: S.langLv, exams: S.exams, rec: S.rec, days: S.days, streak: S.streak, lastDay: S.lastDay,
     kana: S.kana, fav: S.fav, aic: S.aic, chat: S.chat, lastProof: S.lastProof, lastGen: S.lastGen, grammar: S.grammar
   };
   const libs = {};

@@ -121,6 +121,56 @@ window.COURSE_EXTRA.ko = {
 불가피하다|bulgapihada|不可避免的|形|C1
 현저하다|hyeonjeohada|显著的|形|C1
 설령|seollyeong|即使；纵然|副|C1
+사람|saram|人|名|A1
+아버지|abeoji|爸爸|名|A1
+어머니|eomeoni|妈妈|名|A1
+책|chaek|书|名|A1
+돈|don|钱|名|A1
+오다|oda|来|动|A1
+보다|boda|看|动|A1
+좋아하다|johahada|喜欢|动|A1
+크다|keuda|大的|形|A1
+안녕히 가세요|annyeonghi gaseyo|再见（对离开的人）|叹|A1
+가족|gajok|家人；家庭|名|A2
+음식|eumsik|食物|名|A2
+가게|gage|商店|名|A2
+기차|gicha|火车|名|A2
+날씨|nalssi|天气|名|A2
+만나다|mannada|见面|动|A2
+기다리다|gidarida|等待|动|A2
+전화하다|jeonhwahada|打电话|动|A2
+작다|jakda|小的|形|A2
+빨리|ppalli|快点；快速地|副|A2
+정부|jeongbu|政府|名|B1
+교육|gyoyuk|教育|名|B1
+프로젝트|peurojekteu|项目|名|B1
+회의|hoeui|会议|名|B1
+문제|munje|问题|名|B1
+참여하다|chamyeohada|参加|动|B1
+설명하다|seolmyeonghada|解释|动|B1
+비교하다|bigyohada|比较|动|B1
+필요하다|piryohada|必要的|形|B1
+게다가|gedaga|而且；此外|副|B1
+투자|tuja|投资|名|B2
+분석|bunseok|分析|名|B2
+위험|wiheom|危险；风险|名|B2
+기업|gieop|企业|名|B2
+시장|sijang|市场|名|B2
+보장하다|bojanghada|保障|动|B2
+평가하다|pyeonggahada|评价；评估|动|B2
+제시하다|jesihada|提出；提示|动|B2
+지속 가능한|jisok ganeunghan|可持续的|形|B2
+확실히|hwaksilhi|确实；明确地|副|B2
+궤적|gwejeok|轨迹；历程|名|C1
+미묘한 차이|mimyohan chai|细微差别|名|C1
+대가|daega|代价|名|C1
+규모|gyumo|规模|名|C1
+초래하다|choraehada|招致；带来|动|C1
+규명하다|gyumyeonghada|查明；阐明|动|C1
+회피하다|hoepihada|回避|动|C1
+명백하다|myeongbaekhada|明确的；明白的|形|C1
+사전에|sajeone|事先；预先|副|C1
+방관하다|banggwanhada|旁观；袖手旁观|动|C1
 `,
   grammar: [
     /* ---------------- A1 ---------------- */

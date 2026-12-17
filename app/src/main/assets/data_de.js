@@ -113,6 +113,56 @@ wahrnehmen|wahrnehmen|察觉；感知|动|C1
 schmälern|schmälern|削弱；贬低|动|C1
 anfällig|anfällig|易受影响的；易患病的|形|C1
 bewusst|bewusst|故意地；有意识地|副|C1
+das Brot|das Brot|面包|名|A1
+der Tisch|der Tisch|桌子|名|A1
+der Stuhl|der Stuhl|椅子|名|A1
+das Auto|das Auto|汽车|名|A1
+die Schule|die Schule|学校|名|A1
+trinken|trinken|喝|动|A1
+gehen|gehen|去；走|动|A1
+sehen|sehen|看见|动|A1
+klein|klein|小的|形|A1
+guten Morgen|guten Morgen|早上好|叹|A1
+die Familie|die Familie|家庭；家人|名|A2
+der Freund|der Freund|朋友|名|A2
+der Laden|der Laden|商店|名|A2
+das Geld|das Geld|钱|名|A2
+der Zug|der Zug|火车|名|A2
+kaufen|kaufen|买|动|A2
+schreiben|schreiben|写|动|A2
+hören|hören|听|动|A2
+schnell|schnell|快的|形|A2
+früh|früh|早地|副|A2
+die Regierung|die Regierung|政府|名|B1
+die Bildung|die Bildung|教育|名|B1
+die Kultur|die Kultur|文化|名|B1
+das Projekt|das Projekt|项目|名|B1
+das Treffen|das Treffen|会议；会面|名|B1
+entscheiden|entscheiden|决定|动|B1
+teilnehmen|teilnehmen|参加|动|B1
+lösen|lösen|解决|动|B1
+notwendig|notwendig|必要的|形|B1
+daher|daher|因此；所以|副|B1
+die Wirtschaft|die Wirtschaft|经济|名|B2
+die Politik|die Politik|政治；政策|名|B2
+die Investition|die Investition|投资|名|B2
+die Analyse|die Analyse|分析|名|B2
+das Risiko|das Risiko|风险|名|B2
+garantieren|garantieren|保证|动|B2
+bewerten|bewerten|评估|动|B2
+vorschlagen|vorschlagen|提议；建议|动|B2
+zweifellos|zweifellos|毫无疑问|副|B2
+nachhaltig|nachhaltig|可持续的|形|B2
+die Laufbahn|die Laufbahn|轨迹；职业生涯|名|C1
+die Prämisse|die Prämisse|前提|名|C1
+die Nuance|die Nuance|细微差别|名|C1
+der Gegenwert|der Gegenwert|对价；补偿|名|C1
+der Umfang|der Umfang|规模；范围|名|C1
+nach sich ziehen|nach sich ziehen|招致；带来（后果）|动|C1
+veranschaulichen|veranschaulichen|阐明；说明|动|C1
+umgehen|umgehen|回避；绕开|动|C1
+eindeutig|eindeutig|明确的|形|C1
+im Voraus|im Voraus|事先；预先|副|C1
 `,
   grammar: [
     /* ---------------- A1 ---------------- */

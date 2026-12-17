@@ -1,6 +1,13 @@
 # 文本文件统一使用 LF，避免 Windows / CI 之间出现整文件换行差异
 * text=auto eol=lf
 
+# Windows 批处理保持 CRLF
+*.bat text eol=crlf
+*.cmd text eol=crlf
+
+# Gradle Wrapper 启动脚本
+gradlew text eol=lf
+
 # 二进制文件不做换行转换与文本 diff
 *.png binary
 *.jpg binary
@@ -8,5 +15,6 @@
 *.webp binary
 *.apk binary
 *.keystore binary
+*.jks binary
 *.jar binary
 *.zip binary

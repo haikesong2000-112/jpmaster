@@ -2,11 +2,47 @@ plugins {
     id 'com.android.application'
 }
 
-// 固定签名密钥：仓库根目录 ../jpm.keystore 或工程内 ./jpm.keystore
-// 由 GitHub Actions 首次自动 keytool 生成并回写仓库，之后每次构建都用它，
-// 所以新版本可以直接覆盖安装，不需要先卸载旧版。
-def keystoreFile = [rootProject.file('jpm.keystore'), rootProject.file('../jpm.keystore')]
+// ============================================================
+//  签名配置（v2.1 起不再把 keystore / 密码放在仓库里）
+//  优先级：环境变量（CI Secrets 注入） > 本地 keystore.properties（已 .gitignore）
+//  环境变量：
+//    JPM_KEYSTORE_FILE      签名 keystore 文件路径
+//    JPM_KEYSTORE_PASSWORD  keystore 密码
+//    JPM_KEY_ALIAS          密钥别名
+//    JPM_KEY_PASSWORD       密钥密码
+//  keystore.properties（放在工程根目录，切勿提交）：
+//    storeFile=../signing/jpm-release.keystore   （相对工程根目录）
+//    storePassword=******  keyAlias=******  keyPassword=******
+//  两者都没有时 debug 构建会回退到本机自动生成的 debug 签名（仅限开发调试，
+//  禁止用于发布；GitHub Actions 工作流会在缺少 Secrets 时直接失败）。
+// ============================================================
+def propsFile = [rootProject.file('keystore.properties'), rootProject.file('../keystore.properties')]
         .find { it != null && it.exists() }
+def signingProps = new Properties()
+if (propsFile != null) {
+    propsFile.withInputStream { signingProps.load(it) }
+}
+def envOr = { String envName, String propName ->
+    def v = System.getenv(envName)
+    if (v == null || v.trim().isEmpty()) v = signingProps.getProperty(propName)
+    return v == null ? null : v.trim()
+}
+def ksPath = envOr('JPM_KEYSTORE_FILE', 'storeFile')
+def ksPass = envOr('JPM_KEYSTORE_PASSWORD', 'storePassword')
+def ksAlias = envOr('JPM_KEY_ALIAS', 'keyAlias')
+def ksKeyPass = envOr('JPM_KEY_PASSWORD', 'keyPassword')
+def keystoreFile = null
+if (ksPath) {
+    def f = new File(ksPath)
+    if (!f.isAbsolute()) f = rootProject.file(ksPath)
+    keystoreFile = f
+}
+def hasSigning = keystoreFile != null && keystoreFile.exists() && ksPass && ksAlias && ksKeyPass
+
+if (!hasSigning) {
+    logger.warn('[LangMaster] 未找到发布签名配置（环境变量 JPM_KEYSTORE_* 或 keystore.properties）；' +
+            'debug 将回退到系统默认 debug 签名，仅供本地开发调试，请勿用于发布。')
+}
 
 android {
     namespace 'com.jpmaster.jp'
@@ -16,29 +52,29 @@ android {
         applicationId "com.jpmaster.jp"
         minSdk 21
         targetSdk 34
-        versionCode 10
-        versionName "2.0"
+        versionCode 11
+        versionName "2.1"
     }
 
     signingConfigs {
         release {
-            if (keystoreFile != null) {
+            if (hasSigning) {
                 storeFile keystoreFile
-                storePassword 'jpmPass123'
-                keyAlias 'jpm'
-                keyPassword 'jpmPass123'
+                storePassword ksPass
+                keyAlias ksAlias
+                keyPassword ksKeyPass
             }
         }
     }
 
     buildTypes {
         debug {
-            // 关键：debug 也用固定签名，否则每次 CI 都是随机 debug 签名 → 必须卸载重装
-            if (keystoreFile != null) signingConfig signingConfigs.release
+            // debug 也使用发布签名（若已配置），保证与 CI 发布版签名一致、可直接覆盖安装
+            if (hasSigning) signingConfig signingConfigs.release
         }
         release {
             minifyEnabled false
-            if (keystoreFile != null) signingConfig signingConfigs.release
+            if (hasSigning) signingConfig signingConfigs.release
         }
     }
 
@@ -49,5 +85,5 @@ android {
 }
 
 dependencies {
-    // 零第三方依赖：只用 Android 系统 API（WebView / TTS / HttpURLConnection）
+    // 零第三方依赖：只用 Android 系统 API（WebView / TTS / HttpURLConnection / Android Keystore）
 }

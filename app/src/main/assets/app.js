@@ -13,7 +13,12 @@ const $$ = s => Array.from(document.querySelectorAll(s));
 const LSKEY = 'jpmaster.v1';
 const BRIDGE = (typeof window.JpApp !== 'undefined') ? window.JpApp : null;
 const DAY = 86400000;
-const APP_VERSION = (BRIDGE && BRIDGE.getVersion) ? BRIDGE.getVersion() : '2.0';
+const APP_VERSION = (BRIDGE && BRIDGE.getVersion) ? BRIDGE.getVersion() : '2.1';
+const LibCore = window.LibCore || {};
+const Scheduler = window.Scheduler || null;
+/* 原生安全存储桥（Android Keystore AES-GCM）：存在时 API Key 不再写入明文 localStorage */
+const SECURE_BRIDGE = (BRIDGE && typeof BRIDGE.secureGet === 'function') ? BRIDGE : null;
+let SECURE_ACTIVE = false;
 
 /* ---------------- 多语言课程注册表 ---------------- */
 const COURSES = Array.isArray(window.COURSES) ? window.COURSES : [];
@@ -76,7 +81,7 @@ function openExternal(url){
 
 /* ---------------- 词库 ---------------- */
 /* 单词 id：日语沿用 v1.9 的「表記|かな」保证老进度无缝升级；其他语言加语言前缀避免冲突 */
-function wordId(lang, w, kana){ return lang === 'ja' ? (w + '|' + kana) : (lang + ':' + w + '|' + kana); }
+function wordId(lang, w, kana){ return LibCore.wordId(lang, w, kana); }
 function buildBaseWords(C){
   const arr = [];
   const raw = String(C.vocabRaw || '').trim().split(/\r?\n/);
@@ -154,10 +159,12 @@ const DEFAULT_STATE = {
   set: {
     lang: 'ja',
     level: 'N5', goal: 20, theme: 'dark', ttsMode: 'online', rate: 0.9, defLang: 'zh', jlptDate: '', jlptLv: 'N5',
+    scheduler: 'fsrs', reviewLimit: 60,
     ai: JSON.parse(JSON.stringify(DEFAULT_AI))
   },
   langLv: {},      // 各语言上次选中的等级 { es: 'A2', ... }
   rec: {}, days: {}, streak: 0, lastDay: '', kana: {}, chat: [], fav: {}, lastProof: null,
+  lastGen: null,   // 最近一次 AI 生成词库的快照，用于撤销 / 回滚
   libs: {},        // 联网下载 / AI 生成的词库  { id: { name, lv, lang, at, rows:[[w,kana,mean,pos]] } }
   aic: {},         // AI 例句/助记缓存  { wordId: 'markdown' }
   grammar: { rec: {} }   // 语法学习进度  { rec: { grammarId: {seen,state,reps,right,wrong,fav,last} } }
@@ -175,6 +182,9 @@ function mergeState(o){
   delete S.set.tts;
   if(!S.set.ttsMode) S.set.ttsMode = 'online';
   if(!S.set.lang || !COURSE_MAP[S.set.lang]) S.set.lang = 'ja';
+  if(S.set.scheduler !== 'sm2' && S.set.scheduler !== 'fsrs') S.set.scheduler = 'fsrs';
+  S.set.reviewLimit = Math.max(10, Math.min(500, parseInt(S.set.reviewLimit, 10) || 60));
+  if(!S.lastGen || typeof S.lastGen !== 'object') S.lastGen = null;
   if(!S.langLv || typeof S.langLv !== 'object' || Array.isArray(S.langLv)) S.langLv = {};
   ['rec','days','kana','fav','aic','libs'].forEach(function(k){
     if(!S[k] || typeof S[k] !== 'object' || Array.isArray(S[k])) S[k] = {};
@@ -195,7 +205,40 @@ function loadState(){
     }
   }catch(e){ console.warn('state load fail', e); }
 }
-function saveState(){ try{ localStorage.setItem(LSKEY, JSON.stringify(S)); }catch(e){ toast('保存失败：存储已满'); } }
+function saveState(){
+  try{
+    let data = S;
+    /* API Key 已托管到原生安全存储时，localStorage 存档里不再写入明文 Key */
+    if(SECURE_ACTIVE){
+      const cp = Object.assign({}, S);
+      cp.set = Object.assign({}, S.set);
+      cp.set.ai = Object.assign({}, S.set.ai, { key: '' });
+      data = cp;
+    }
+    localStorage.setItem(LSKEY, JSON.stringify(data));
+  }catch(e){ toast('保存失败：存储已满'); }
+}
+/* 把现有明文 Key 迁移进 Android Keystore 加密存储，并清理存档中的明文 */
+function initSecureKey(){
+  if(!SECURE_BRIDGE){ SECURE_ACTIVE = false; return; }
+  try{
+    const stored = SECURE_BRIDGE.secureGet('ai_key');
+    if(stored && stored !== 'null'){ S.set.ai.key = stored; }
+    else if(S.set.ai.key){ SECURE_BRIDGE.secureSet('ai_key', S.set.ai.key); }
+    SECURE_ACTIVE = true;
+    saveState();
+  }catch(e){
+    SECURE_ACTIVE = false;
+    console.warn('secure storage unavailable, fallback to localStorage', e);
+  }
+}
+function secureStoreKey(val){
+  if(!SECURE_ACTIVE || !SECURE_BRIDGE) return;
+  try{
+    if(val) SECURE_BRIDGE.secureSet('ai_key', val);
+    else if(typeof SECURE_BRIDGE.secureRemove === 'function') SECURE_BRIDGE.secureRemove('ai_key');
+  }catch(e){ console.warn('secure store key failed', e); }
+}
 
 /* ---------------- 学习统计 ---------------- */
 function dayRec(){
@@ -215,8 +258,10 @@ function bump(kind, n){
   const d = dayRec(); d[kind] = (d[kind]||0) + n; touchStreak(); saveState(); refreshHome();
 }
 
-/* ---------------- SM-2 间隔重复 ---------------- */
-/* rec: {due(ms), iv(天), ease, reps, wrong, fav, t(首次学习时间)} */
+/* ---------------- 间隔重复（调度层 scheduler.js：FSRS / SM-2 可切换） ---------------- */
+/* rec: {due(ms), iv(天), ease, reps, wrong, fav, t(首次学习时间), last, [FSRS] s/d/state/lapses/step} */
+function schedulerId(){ return S.set.scheduler === 'sm2' ? 'sm2' : 'fsrs'; }
+function schedulerLabel(){ return schedulerId() === 'sm2' ? 'SM-2' : 'FSRS'; }
 function recOf(id){ return S.rec[id]; }
 function dueCount(list){
   const now = Date.now();
@@ -232,20 +277,12 @@ function levelWords(){
 function gradeWord(id, g){
   const now = Date.now();
   let r = S.rec[id];
-  if(!r){ r = { due:now, iv:0, ease:2.5, reps:0, wrong:0, fav:false, t:now }; S.rec[id]=r; }
-  r.reps++;
-  if(g===0){                      // 忘记
-    r.wrong++; r.ease = Math.max(1.3, r.ease-0.22); r.iv = 10/1440; r.reps=1;
-  }else if(g===1){                // 模糊
-    r.ease = Math.max(1.3, r.ease-0.08);
-    r.iv = r.iv < 1 ? 0.5 : Math.min(60, r.iv*1.25);
-  }else if(g===2){                // 熟悉
-    r.iv = r.iv < 1 ? 1 : Math.min(180, r.iv*r.ease);
-  }else{                          // 秒杀
-    r.ease = Math.min(3.2, r.ease+0.14);
-    r.iv = r.iv < 1 ? 3 : Math.min(365, r.iv*r.ease*1.35);
+  if(!r){
+    r = S.rec[id] = (Scheduler && Scheduler.fresh) ? Scheduler.fresh(schedulerId(), now)
+      : { due: now, iv: 0, ease: 2.5, reps: 0, wrong: 0, fav: false, t: now, last: now };
+    r.fav = false;
   }
-  r.due = now + r.iv*DAY;
+  if(Scheduler && Scheduler.grade) Scheduler.grade(r, g, now, schedulerId());
   saveState();
 }
 
@@ -379,7 +416,8 @@ function refreshHome(){
   const list = levelWords();
   const total = list.length;
   const learned = learnedCount(list);
-  const due = dueCount(list);
+  const rv = reviewPlan();
+  const due = rv.dueTotal;
   const master = masteredList(list).length;
   const d = dayRec();
   const goal = S.set.goal;
@@ -387,7 +425,7 @@ function refreshHome(){
 
   $('#goalPct').textContent = pct + '%';
   $('#goalRing').style.background = `conic-gradient(#ffffff ${pct*3.6}deg, rgba(255,255,255,.28) 0deg)`;
-  $('#todayLine').textContent = `今日新学 ${d.n} · 复习 ${d.r} · 目标 ${goal}`;
+  $('#todayLine').textContent = `今日新学 ${d.n} · 复习 ${d.r}/${S.set.reviewLimit} · 目标 ${goal}`;
   $('#streakDays').textContent = S.streak||0;
   $('#stTotal').textContent = total;
   $('#stLearned').textContent = learned;
@@ -403,8 +441,13 @@ function refreshHome(){
   $('#subTitle').textContent = `${C.name} · ${LVNAME[S.set.level]} · 词库 ${WORDS.length} 词`;
 
   const tips = [];
-  tips.push(due>0 ? `📌 当前等级有 <b>${due}</b> 个单词到期待复习，先清复习再学新词效率最高。`
-                  : `✅ 当前等级没有到期复习，可以放心学新词。`);
+  if(due > 0 && rv.remaining === 0){
+    tips.push(`📌 今日复习已达上限（${rv.limit} 词 / 已复习 ${rv.doneToday}），还有 <b>${rv.deferred}</b> 个到期词顺延到明天；可在「设置 → 每日复习上限」调整。`);
+  } else if(due > 0){
+    tips.push(`📌 当前等级有 <b>${due}</b> 个单词到期待复习（今日还可复习 <b>${rv.remaining}</b> 个${rv.deferred > 0 ? '，超出上限的 ' + rv.deferred + ' 个将顺延' : ''}），先清复习再学新词效率最高。`);
+  } else {
+    tips.push(`✅ 当前等级没有到期复习，可以放心学新词。`);
+  }
   tips.push(learned<total ? `📚 ${LVNAME[S.set.level]} 已学 ${learned}/${total}（${Math.round(learned/Math.max(1,total)*100)}%），还剩 ${total-learned} 词。`
                           : `🏆 ${LVNAME[S.set.level]} 词库已全部过一遍，建议切到更高等级或做「词义测验」巩固。`);
   $('#tipDue').innerHTML = tips[0];
@@ -449,6 +492,18 @@ function setVocabMode(m){
 }
 $$('#vocabSeg button').forEach(function(b){ b.onclick = function(){ setVocabMode(b.dataset.mode); }; });
 
+/* 复习计划：按 due 排序 + 每日上限（S.set.reviewLimit）+ 顺延统计，不静默丢弃到期词 */
+function reviewPlan(){
+  const list = levelWords();
+  const cfg = { now: Date.now(), dailyLimit: S.set.reviewLimit || 60, doneToday: (dayRec().r || 0) };
+  if(Scheduler && Scheduler.buildReviewQueue) return Scheduler.buildReviewQueue(list, S.rec, cfg);
+  const due = list.filter(function(w){ const r = S.rec[w.id]; return r && r.due <= cfg.now; })
+    .sort(function(a, b){ return S.rec[a.id].due - S.rec[b.id].due; });
+  const remaining = Math.max(0, cfg.dailyLimit - cfg.doneToday);
+  const queue = due.slice(0, remaining);
+  return { queue: queue, dueTotal: due.length, deferred: due.length - queue.length, limit: cfg.dailyLimit, doneToday: cfg.doneToday, remaining: remaining };
+}
+
 /* 按模式生成本轮队列 */
 function buildQueueOf(m){
   const mode = m || MODE;
@@ -457,11 +512,10 @@ function buildQueueOf(m){
   let q = [];
   if(mode === 'new'){
     const rest = Math.max(5, S.set.goal - (dayRec().n || 0));
-    q = list.filter(function(w){ return !S.rec[w.id]; }).slice(0, Math.min(rest, 30));
+    q = list.filter(function(w){ return !S.rec[w.id]; }).slice(0, rest);
     if(!q.length) q = shuffle(list.slice()).filter(function(w){ return !S.rec[w.id]; }).slice(0, 20);
   } else if(mode === 'review'){
-    q = list.filter(function(w){ const r = S.rec[w.id]; return r && r.due <= now; })
-            .sort(function(a,b){ return S.rec[a.id].due - S.rec[b.id].due; }).slice(0, 30);
+    q = reviewPlan().queue;
   } else if(mode === 'quiz'){
     const lv = shuffle(list.filter(function(w){ return !!S.rec[w.id]; }).slice());
     q = (lv.length >= 6 ? lv : shuffle(list.slice())).slice(0, 20);
@@ -479,17 +533,25 @@ function renderVocab(){
   const list = levelWords();
   const total = list.length;
   const learned = list.filter(function(w){ return !!S.rec[w.id]; }).length;
-  const due = list.filter(function(w){ const r = S.rec[w.id]; return r && r.due <= Date.now(); }).length;
+  const rv = reviewPlan();
+  const due = rv.dueTotal;
   const q = buildQueue();
   const goalLeft = Math.max(0, S.set.goal - (dayRec().n || 0));
   const box = $('#vocabPlan');
   if(box){
+    let note = '';
+    if(rv.remaining === 0 && rv.dueTotal > 0){
+      note = '<div class="plan-note">今日复习已达上限（' + rv.limit + ' 词 / 已复习 ' + rv.doneToday + '），还有 <b>' + rv.deferred + '</b> 个到期词顺延到明天；可在「设置 → 每日复习上限」调整。</div>';
+    } else if(rv.deferred > 0){
+      note = '<div class="plan-note">按每日上限 ' + rv.limit + '，本轮复习 ' + q.length + ' 个，另有 <b>' + rv.deferred + '</b> 个到期词顺延。</div>';
+    }
     box.innerHTML = '<div class="plan-head"><div>'
       + '<div class="plan-title">' + MODE_NAME[MODE] + '</div>'
-      + '<div class="plan-sub">' + esc(LVNAME[S.set.level]) + ' · 本轮 ' + q.length + ' 词</div></div>'
+      + '<div class="plan-sub">' + esc(LVNAME[S.set.level]) + ' · 本轮 ' + q.length + ' 词 · ' + esc(schedulerLabel()) + '</div></div>'
       + '<div class="plan-meta"><span>待学 <b>' + (total - learned) + '</b></span>'
       + '<span>待复习 <b>' + due + '</b></span>'
       + '<span>今日还需 <b>' + goalLeft + '</b></span></div></div>'
+      + note
       + '<button class="btn plan-go" id="planGo">' + (q.length ? '开始学习 →' : '暂无可学单词') + '</button>';
     const go = $('#planGo');
     if(go) go.onclick = function(){ openStudy(); };
@@ -733,7 +795,18 @@ if($('#wordSheet')) $('#wordSheet').onclick = function(e){ if(e.target && e.targ
 function openStudy(){
   const q = buildQueue();
   if(!q.length){
-    toast(MODE === 'review' ? '没有到期复习的单词 🎉' : '这个等级暂时没有可学的词，去「词库」联网加词试试');
+    if(MODE === 'review'){
+      const rv = reviewPlan();
+      if(rv.dueTotal > 0 && rv.remaining === 0){
+        toast('今日复习已达上限（' + rv.limit + ' 词 / 已复习 ' + rv.doneToday + '），还有 ' + rv.deferred + ' 个到期词已顺延；可在设置里调高「每日复习上限」', 3600);
+      } else if(rv.dueTotal > 0){
+        toast('还有 ' + rv.deferred + ' 个到期词超出每日上限，将在明天继续', 3000);
+      } else {
+        toast('没有到期复习的单词 🎉');
+      }
+    } else {
+      toast('这个等级暂时没有可学的词，去「词库」联网加词试试');
+    }
     return;
   }
   STUDY = { on:true, queue:q, idx:0, revealed:false, right:0, wrong:0, opts:null, picked:null, qdir:'w2m', dirLock:false, ai:'', aiLoading:false };
@@ -1575,162 +1648,10 @@ async function libFetchText(url){
   return '';
 }
 
-/* ---------- 逐行 CSV（支持引号内逗号，例："principle, general rule"） ---------- */
-function csvLine(line){
-  const out = []; let cur = '', inQ = false;
-  for(let i = 0; i < line.length; i++){
-    const ch = line.charAt(i);
-    if(inQ){
-      if(ch === '"'){
-        if(line.charAt(i + 1) === '"'){ cur += '"'; i++; }
-        else inQ = false;
-      } else cur += ch;
-    } else {
-      if(ch === '"') inQ = true;
-      else if(ch === ','){ out.push(cur); cur = ''; }
-      else cur += ch;
-    }
-  }
-  out.push(cur);
-  return out.map(function(x){ return x.trim(); });
-}
-
-const RE_W = /^(word|kanji|japanese|expression|term|vocab|単語|단어|headword|spelling|表記)$/i;
-const RE_R = /^(kana|furigana|reading|yomi|hiragana|pronunciation|phonetic|音|読み|かな|ふりがな|カナ)$/i;
-const RE_M = /^(meaning|meanings|english|translation|definition|def|gloss|chinese|意味|释义|中文|中文释义|中文意思|意思|日本語)$/i;
-const RE_P = /^(pos|partofspeech|part_of_speech|type|品詞|词性)$/i;
-const RE_L = /^(tags?|level|jlpt|grade|n[1-5]|等级|级别)$/i;
-
-function cleanWord(w){ return String(w || '').replace(/^[\s\-\*•·]+/, '').replace(/^[0-9]+[.、)\]]\s*/, '').trim(); }
-
-/* 从 tags / level 字段里认出等级：JLPT_5 → N5、JLPT_1 → N1、N3 → N3；其他语言识别 A1 / A2 / B1 / B2 / C1 等课程等级 */
-function detectLv(s){
-  const t = String(s || '').toUpperCase();
-  let m = t.match(/JLPT[_\s-]?([1-5])/) || t.match(/\bN\s?([1-5])\b/) || t.match(/([1-5])\s?[级級]/);
-  if(m) return 'N' + m[1];
-  const lvs = COURSES.reduce(function(a, c){ return a.concat(c.levels || []); }, []);
-  for(let i = 0; i < lvs.length; i++){
-    const lv = String(lvs[i]).toUpperCase();
-    if(new RegExp('(^|[^A-Z0-9])' + lv + '([^A-Z0-9]|$)').test(t)) return lv;
-  }
-  return '';
-}
-
-function normRow(out, seen, w, kana, mean, pos, lv){
-  w = cleanWord(w);
-  kana = String(kana || '').replace(/^[\s\-\*•·]+/, '').trim();
-  if(!w || w.length > 24) return;
-  mean = String(mean || '').replace(/\s+/g, ' ').trim().slice(0, 80);
-  pos = String(pos || '').trim() || '名';
-  if(!kana && !mean) return;
-  const key = w + '|' + kana;
-  if(seen[key]) return;
-  seen[key] = 1;
-  out.push([w, kana, mean, pos, (lv || '').toUpperCase()]);
-}
-
-/* JSON 递归抽取：认 word / kana / meaning / level 等字段名 */
-function harvest(node, out, seen, lv, depth){
-  if(!node || depth > 6) return;
-  if(Array.isArray(node)){
-    if(node.length && Array.isArray(node[0]) && typeof node[0][0] === 'string'){
-      node.forEach(function(r){ if(r.length >= 2) normRow(out, seen, r[0], r[1], r[2] || '', r[3] || '', lv); });
-      return;
-    }
-    node.forEach(function(x){ harvest(x, out, seen, lv, depth + 1); });
-    return;
-  }
-  if(typeof node === 'object'){
-    const keys = Object.keys(node);
-    const pick = function(re){ for(let i = 0; i < keys.length; i++){ if(re.test(keys[i])) return keys[i]; } return null; };
-    const kw = pick(RE_W), kr = pick(RE_R), km = pick(RE_M), kp = pick(RE_P), kl = pick(RE_L);
-    const str = function(k){
-      const v = node[k];
-      if(typeof v === 'string') return v;
-      if(typeof v === 'number') return String(v);
-      if(Array.isArray(v)) return v.filter(function(x){ return typeof x === 'string'; }).join('; ');
-      if(v && typeof v === 'object') return String(v.en || v.value || v.text || '');
-      return '';
-    };
-    if(kw && (kr || km)){
-      normRow(out, seen, str(kw), kr ? str(kr) : '', km ? str(km) : '', kp ? str(kp) : '', kl ? detectLv(str(kl)) || lv : lv);
-    }
-    keys.forEach(function(k){
-      const v = node[k];
-      if(v && typeof v === 'object') harvest(v, out, seen, lv, depth + 1);
-    });
-  }
-}
-
-/* ---------- 万能解析：JSON / CSV（带表头） / 竖线文本 ---------- */
-function libParse(text, lv, opts){
-  opts = opts || {};
-  const out = []; const seen = {};
-  const t = String(text || '').replace(/^\uFEFF/, '').trim();
-  if(!t || looksLikeHtml(t) || looksLikeErrText(t)) return out;
-
-  /* 1) JSON */
-  if(t.charAt(0) === '{' || t.charAt(0) === '['){
-    try{
-      const j = JSON.parse(t);
-      harvest(j, out, seen, lv, 0);
-      if(out.length) return out;
-    }catch(e){}
-  }
-
-  /* 2) 逐行解析 */
-  const lines = t.split(/\r?\n/).map(function(x){ return x.trim(); }).filter(Boolean);
-  if(!lines.length) return out;
-
-  /* 2a) 表头识别 */
-  let idx = null;
-  const first = lines[0];
-  if(first.indexOf(',') > 0 || first.indexOf('|') > 0 || first.indexOf('\t') > 0){
-    const sep = first.indexOf('|') > 0 ? '|' : (first.indexOf('\t') > 0 ? '\t' : ',');
-    const head = sep === ',' ? csvLine(first) : first.split(sep).map(function(x){ return x.trim(); });
-    const headL = head.map(function(h){ return h.toLowerCase(); });
-    const find = function(re){ for(let i = 0; i < headL.length; i++){ if(re.test(headL[i])) return i; } return -1; };
-    const iw = find(RE_W), ir = find(RE_R), im = find(RE_M), ip = find(RE_P), il = find(RE_L);
-    if(iw >= 0 && (ir >= 0 || im >= 0)){
-      idx = { sep:sep, w:iw, kana:ir, mean:im, pos:ip, lv:il };
-      lines.shift();                       // 去掉表头行
-    }
-  }
-
-  /* 2b) 逐行取字段 */
-  for(let i = 0; i < lines.length; i++){
-    const line = lines[i];
-    if(!line || line.charAt(0) === '#') continue;
-
-    let p;
-    if(idx){
-      p = idx.sep === ',' ? csvLine(line) : line.split(idx.sep).map(function(x){ return x.trim(); });
-      const w = p[idx.w] || '';
-      const kana = idx.kana >= 0 ? (p[idx.kana] || '') : '';
-      const mean = idx.mean >= 0 ? (p[idx.mean] || '') : '';
-      const pos = idx.pos >= 0 ? (p[idx.pos] || '') : '';
-      const rowLv = idx.lv >= 0 ? (detectLv(p[idx.lv] || '') || lv) : lv;
-      normRow(out, seen, w, kana, mean, pos, rowLv);
-      continue;
-    }
-
-    /* 无表头：按分隔符猜 */
-    if(line.indexOf('|') >= 0) p = line.split('|');
-    else if(line.indexOf('\t') >= 0) p = line.split('\t');
-    else if(line.indexOf(',') >= 0 && line.indexOf('，') < 0) p = csvLine(line);
-    else continue;
-    p = p.map(function(x){ return x.replace(/^"|"$/g, '').trim(); });
-    if(p.length < 2) continue;
-    if(/^[0-9]+$/.test(p[0])) continue;
-    let pos = '';
-    let mean = '';
-    if(p.length >= 4){ mean = p[2]; pos = p[3]; }
-    else if(p.length === 3){ mean = p[2]; }
-    else { mean = p.slice(2).join(' '); }
-    normRow(out, seen, p[0], p[1] || '', mean, pos, lv);
-  }
-  return out;
-}
+/* ---------- 词库解析：委托给 lib-core.js（纯函数，可在 Node 中单测） ---------- */
+function courseLevels(){ return COURSES.reduce(function(a, c){ return a.concat(c.levels || []); }, []); }
+function detectLv(s){ return LibCore.detectLv(s, courseLevels()); }
+function libParse(text, lv, opts){ return LibCore.libParse(text, lv, Object.assign({ levels: courseLevels() }, opts || {})); }
 
 /* 解析结果按等级分组（用于 all.csv 一次性拆成 5 个库） */
 function libParseGrouped(text){
@@ -1972,40 +1893,13 @@ function libImportPaste(){
 }
 
 /* ---------- AI：生成词库 ---------- */
-/* 读音校验：按当前语言的书写系统判断（日语假名 / 韩语罗马音 / 俄语西里尔字母+重音 / 拉丁字母） */
-function validReading(C, s){
-  s = String(s || '').trim();
-  if(!s) return false;
-  if(C.id === 'ja') return /[\u3040-\u30ff]/.test(s);                     // 日语：必须含假名
-  if(C.script === 'hangul') return /^[a-z][a-z\- ]*$/i.test(s);            // 韩语：罗马音转写
-  if(C.script === 'cyrillic') return /^[\u0400-\u04ff\u0301\s-]+$/.test(s); // 俄语：西里尔字母 + 可选重音符
-  return /^[A-Za-z\u00C0-\u024F\u1E00-\u1EFF'’ .-]+$/.test(s);            // 拉丁语系
+/* 读音校验 / 结构校验 / 归一化：委托给 lib-core.js（纯函数，可单测） */
+function validReading(C, s){ return LibCore.validReading(C, s); }
+function checkGenRow(r, C, seen){
+  return LibCore.validateGenRow(r, C || activeCourse(), { seen: seen || null });
 }
-/* AI 生成词条的校验：必须四列齐全、「单词 + 读音 + 中文释义 + 词性」，且释义必须含中文、读音符合当前语言 */
-function validGenRow(r){
-  if(!r || !r[0] || !r[1] || !r[2]) return false;
-  const C = activeCourse();
-  if(!hasCJK(r[2])) return false;                              // 释义必须是中文
-  if(!validReading(C, r[1])) return false;                     // 读音必须符合当前语言规则
-  if(r[1].length > 24 || r[0].length > 24) return false;
-  return true;
-}
-
-/* 归一化：去空格、去编号、词性收口（日语沿用旧词性表，其他语言保留原词性） */
-function cleanGenRow(r){
-  const C = activeCourse();
-  let w = String(r[0] || '').trim();
-  let k = String(r[1] || '').trim();
-  let m = String(r[2] || '').replace(/\s+/g, ' ').trim();
-  let p = String(r[3] || '').trim();
-  if(C.id === 'ja'){
-    const POS = /^(名|动1|动2|动3|形1|形2|副|连体|接续|惯用|感|叹|连体词|接头|接尾)$/;
-    if(!POS.test(p)) p = '名';
-  } else {
-    p = p ? p.slice(0, 12) : '名';
-  }
-  return [w, k, m, p];
-}
+function validGenRow(r){ return checkGenRow(r, activeCourse()).ok; }
+function cleanGenRow(r){ return LibCore.cleanGenRow(r, activeCourse()); }
 
 /* 自检勘误：把刚生成的词表发回给 AI，让它逐条核对并给出修正表与说明 */
 async function aiProofreadGen(rows, lv){
@@ -2073,77 +1967,149 @@ async function aiProofreadGen(rows, lv){
   return out;
 }
 
-/* 一次性按用户数量生成 + 自检勘误 */
+let GEN_BUSY = false;
+
+/* 结构校验 + 去重：返回 { rows, rejected, reasons }；knownSet 为词库已有词（按词与 词|读音 建索引） */
+function validateGenRows(rawRows, C, lv, knownSet){
+  const seen = {};
+  const rows = [], reasons = {};
+  let rejected = 0;
+  (rawRows || []).forEach(function(r){
+    const res = checkGenRow(r, C, null);
+    if(!res.ok){ rejected++; reasons[res.reason] = (reasons[res.reason] || 0) + 1; return; }
+    const clean = LibCore.cleanGenRow(res.row, C);
+    const key = clean[0] + '|' + clean[1];
+    if(knownSet && (knownSet[clean[0]] || knownSet[key])){ rejected++; reasons['与现有词库重复'] = (reasons['与现有词库重复'] || 0) + 1; return; }
+    if(seen[clean[0]] || seen[key]){ rejected++; reasons['批次内重复'] = (reasons['批次内重复'] || 0) + 1; return; }
+    seen[clean[0]] = 1; seen[key] = 1;
+    rows.push(clean);
+  });
+  return { rows: rows, rejected: rejected, reasons: reasons };
+}
+function rejectSummary(reasons){
+  return Object.keys(reasons || {}).map(function(k){ return k + ' ×' + reasons[k]; }).join('，');
+}
+
+/* 撤销上一次 AI 生成：恢复生成前的词库快照（幂等回滚） */
+function undoLastGen(){
+  const G = S.lastGen;
+  if(!G || !G.id) return toast('没有可撤销的 AI 生成记录');
+  if(!confirm('撤销上次 AI 生成（' + (G.lv || '') + '，入库 ' + (G.added || 0) + ' 词）？')) return;
+  if(G.prev) S.libs[G.id] = G.prev; else delete S.libs[G.id];
+  S.lastGen = null;
+  saveState(); rebuildWords(); renderLib(); refreshHome(); renderVocab(); renderGrammar();
+  toast('已撤销上次 AI 生成');
+}
+
+/* 一次性按用户数量生成 + 结构校验 + 失败重试 + 自检勘误 + 快照回滚 */
 async function aiGenVocab(){
+  if(GEN_BUSY) return toast('正在生成中，请稍候…');
   const a = aiCfg();
   if(!a.model || (!a.key && !/localhost|127\.0\.0\.1/.test(a.base || ''))){
     toast('请先到「AI」页配置模型和 API Key'); switchView('ai'); return;
   }
+  const C = activeCourse();
   const lv = $('#libGenLv').value;
-  let want = parseInt(($('#libGenN').value || '').trim(), 10);
+  let want = parseInt((($('#libGenN') && $('#libGenN').value) || '').trim(), 10);
   if(!want || want < 1) want = 20;
   if(want > 300) want = 300;
-  $('#libGenN').value = want;
+  if($('#libGenN')) $('#libGenN').value = want;
   const btn = $('#libGenGo');
+  GEN_BUSY = true;
   btn.disabled = true; btn.textContent = '生成中…';
 
-  /* 已有同等级词表：避免撞词 */
+  /* 已有同等级词表：避免撞词（按「词」与「词|读音」双索引） */
   const knownSet = {};
-  WORDS.filter(function(w){ return w.lv === lv; }).forEach(function(w){ knownSet[w.w] = 1; });
-  const avoid = Object.keys(knownSet);
+  WORDS.filter(function(w){ return w.lv === lv; }).forEach(function(w){ knownSet[w.w] = 1; knownSet[w.w + '|' + (w.kana || '')] = 1; });
+  const avoid = Object.keys(knownSet).filter(function(k){ return k.indexOf('|') < 0; });
 
-  let prompt = '你是 ' + activeCourse().name + ' ' + lv + ' 级别的命题老师。请一次性列出 ' + want + ' 个 ' + activeCourse().name + ' ' + lv + ' 级别的高频单词。\n'
-    + '\n【输出格式】每行一个词，严格用竖线分 4 列，不要编号、不要表头、不要 Markdown、不要解释、不要额外文字：\n'
-    + activeCourse().wordCols + '\n'
-    + '· 列1 单词：' + (isJaCourse() ? '日语写法（汉字/假名/片假名，照常用写法）' : activeCourse().name + '的标准书写形式（名词带冠词 / 拼写规范）') + '\n'
-    + '· 列2 读音：' + activeCourse().readingRule + '\n'
-    + '· 列3 中文释义：必须是简体中文，不许英文/拼音；多个义项用「；」分隔，最长 14 字\n'
-    + '· 列4 词性：只能用 ' + activeCourse().posHint + '\n'
-    + '· 例：' + activeCourse().genExample + '\n'
-    + '· 必须一次性输出全部 ' + want + ' 行（行数必须等于 ' + want + '），不许省略、不许写「以下省略」。';
-  if(avoid.length){
-    prompt += '\n\n【我词库里已有的 ' + lv + ' 词（共 ' + avoid.length + ' 个，绝对不要重复）】\n' + avoid.slice(0, 200).join('、');
+  function buildPrompt(extra){
+    let prompt = '你是 ' + C.name + ' ' + lv + ' 级别的命题老师。请一次性列出 ' + want + ' 个 ' + C.name + ' ' + lv + ' 级别的高频单词。\n'
+      + '\n【输出格式】每行一个词，严格用竖线分 4 列，不要编号、不要表头、不要 Markdown、不要解释、不要额外文字：\n'
+      + C.wordCols + '\n'
+      + '· 列1 单词：' + (isJaCourse() ? '日语写法（汉字/假名/片假名，照常用写法）' : C.name + '的标准书写形式（名词带冠词 / 拼写规范）') + '\n'
+      + '· 列2 读音：' + C.readingRule + '\n'
+      + '· 列3 中文释义：必须是简体中文，不许英文/拼音；多个义项用「；」分隔，最长 14 字\n'
+      + '· 列4 词性：只能用 ' + C.posHint + '\n'
+      + '· 例：' + C.genExample + '\n'
+      + '· 必须一次性输出全部 ' + want + ' 行（行数必须等于 ' + want + '），不许省略、不许写「以下省略」。';
+    if(avoid.length){
+      prompt += '\n\n【我词库里已有的 ' + lv + ' 词（共 ' + avoid.length + ' 个，绝对不要重复）】\n' + avoid.slice(0, 200).join('、');
+    }
+    if(extra) prompt += '\n\n【上一次输出未通过校验，请修正后重新完整输出】\n' + extra;
+    return prompt;
   }
 
   try{
-    toast('AI 生成中：一次生成 ' + want + ' 个 ' + lv + ' 词…', 2000);
-    const txt = await callAI([{ role:'system', content:'你是' + activeCourse().name + '词汇专家，只输出「' + activeCourse().wordCols + '」四列竖线格式的列表，一行一个词，中文释义一律用简体中文，严格按要求的行数输出。' }, { role:'user', content: prompt }], { stream:false });
-    let rows = libParse(txt, lv);
-    let rejected = 0;
-    rows = rows.filter(function(r){
-      if(validGenRow(r)) return true;
-      rejected++; return false;
-    }).map(cleanGenRow);
+    const MAX_ATTEMPTS = 2;
+    let accepted = [], totalRejected = 0, attempts = 0;
+    const allReasons = {};
+    let lastError = '';
+    while(attempts < MAX_ATTEMPTS && accepted.length < want){
+      attempts++;
+      btn.textContent = attempts === 1 ? '生成中…' : '校验未通过，重试中…';
+      toast(attempts === 1 ? ('AI 生成中：一次生成 ' + want + ' 个 ' + lv + ' 词…') : ('部分词条未通过校验，自动重试（第 ' + attempts + ' 次）…'), 2200);
+      let txt = '';
+      try{
+        txt = await callAI([{ role:'system', content:'你是' + C.name + '词汇专家，只输出「' + C.wordCols + '」四列竖线格式的列表，一行一个词，中文释义一律用简体中文，严格按要求的行数输出。' }, { role:'user', content: buildPrompt(lastError) }], { stream:false });
+      }catch(e){
+        lastError = '请求失败：' + e.message;
+        continue;
+      }
+      const parsed = libParse(txt, lv).map(function(r){ return r.slice(0, 4); });
+      const v = validateGenRows(parsed, C, lv, knownSet);
+      totalRejected += v.rejected;
+      Object.keys(v.reasons).forEach(function(k){ allReasons[k] = (allReasons[k] || 0) + v.reasons[k]; });
+      const seenNow = {};
+      accepted.forEach(function(r){ seenNow[r[0]] = 1; seenNow[r[0] + '|' + r[1]] = 1; });
+      v.rows.forEach(function(r){
+        if(accepted.length >= want) return;
+        if(seenNow[r[0]] || seenNow[r[0] + '|' + r[1]]) return;
+        seenNow[r[0]] = 1; seenNow[r[0] + '|' + r[1]] = 1;
+        accepted.push(r);
+      });
+      if(accepted.length < want){
+        lastError = '上次输入解析出 ' + parsed.length + ' 行，合格 ' + v.rows.length + ' 行' + (rejectSummary(v.reasons) ? '（不合格原因：' + rejectSummary(v.reasons) + '）' : '') + '，还差 ' + (want - accepted.length) + ' 个；请严格按「' + C.wordCols + '」输出且不要与已有词重复。';
+      }
+    }
+    if(!accepted.length){
+      throw new Error('AI 返回的词条均未通过结构校验（' + (rejectSummary(allReasons) || '格式不符') + '），已放弃入库，本地词库未改动');
+    }
+    accepted = accepted.slice(0, want);
 
-    /* 去重（和词库已有 / 彼此重复） */
-    const seen = {};
-    let got = [];
-    rows.forEach(function(r){
-      if(knownSet[r[0]] || seen[r[0]]) return;
-      seen[r[0]] = 1; got.push(r);
-    });
-    if(!got.length) throw new Error('AI 返回的词条都不合格（释义需为中文、读音需符合当前语言规则）');
-    if(got.length > want) got = got.slice(0, want);
-
-    /* 第二轮：自检勘误 */
+    /* 第二轮：自检勘误（结果需再次通过结构校验；异常时回退到已通过校验的版本） */
     btn.textContent = '自检勘误中…';
     toast('AI 自检勘误中（核对读音 / 释义 / 词性 / 等级）…', 2200);
-    let proof = { rows: got, fixed: 0, notes: [] };
-    try{ proof = await aiProofreadGen(got, lv); }catch(e2){ proof.notes = ['（自检步骤失败：' + e2.message + '）']; }
-    const finalRows = proof.rows.filter(validGenRow).map(cleanGenRow);
+    let proof = { rows: accepted.slice(), fixed: 0, notes: [] };
+    try{ proof = await aiProofreadGen(accepted, lv); }catch(e2){ proof.notes = ['（自检步骤失败：' + e2.message + '）']; }
+    const vFinal = validateGenRows(proof.rows || accepted, C, lv, knownSet);
+    let finalRows = vFinal.rows;
+    if(!finalRows.length) finalRows = accepted.slice();
+    if(finalRows.length > want) finalRows = finalRows.slice(0, want);
 
+    /* 入库前快照：写入失败或用户点「撤销上次 AI 生成」时可完整回滚 */
     const id = libPrefix('ai-' + String(lv).toLowerCase());
-    const totalN = libInstall(id, 'AI 生成 · ' + lv, lv, finalRows);
-    renderLib(); refreshHome(); renderVocab();
-    toast('✅ 一次性生成 ' + got.length + ' 词 → 入库 ' + finalRows.length + ' 词（自检修正 ' + proof.fixed + ' 条' + (rejected ? ('，过滤 ' + rejected + ' 条不合格') : '') + '）', 3800);
-    S.lastProof = { lv: lv, at: Date.now(), fixed: proof.fixed, notes: proof.notes || [], n: finalRows.length };
-    saveState(); renderLib();
+    const prev = S.libs[id] ? JSON.parse(JSON.stringify(S.libs[id])) : null;
+    try{
+      const totalN = libInstall(id, 'AI 生成 · ' + lv, lv, finalRows);
+      S.lastGen = { id: id, name: 'AI 生成 · ' + lv, lv: lv, lang: activeId, at: Date.now(), prev: prev, added: finalRows.length, total: totalN, proof: proof.notes || [] };
+      S.lastProof = { lv: lv, lang: activeId, at: Date.now(), fixed: proof.fixed, notes: proof.notes || [], n: finalRows.length };
+      saveState(); renderLib(); refreshHome(); renderVocab();
+      toast('✅ 入库 ' + finalRows.length + ' 词（请求 ' + attempts + ' 次，自检修正 ' + (proof.fixed || 0) + ' 条' + (totalRejected ? '，过滤不合格 ' + totalRejected + ' 条' : '') + '）', 4000);
+    }catch(e3){
+      if(prev) S.libs[id] = prev; else delete S.libs[id];
+      saveState(); rebuildWords();
+      throw new Error('写入词库失败，已回滚到生成前状态：' + e3.message);
+    }
     if(proof.notes && proof.notes.length) console.log('AI 自检结果：\n' + proof.notes.join('\n'));
   }catch(e){
-    toast('失败：' + e.message, 3600);
+    toast('失败：' + e.message, 4600);
+  } finally {
+    GEN_BUSY = false;
+    btn.disabled = false; btn.textContent = '🤖 让 AI 生成并入库';
   }
-  btn.disabled = false; btn.textContent = '🤖 让 AI 生成并入库';
 }
+
 /* 把词库里所有英文释义译成中文：能一次提交就一次提交完（不再 40 条一批），
    只有 prompt 太大（>11 万字符）或模型输出被截断时才自动续下一批 */
 let TR_BUSY = false;
@@ -2286,12 +2252,16 @@ function renderLib(){
     });
   }
 
-  /* AI 自检勘误报告 */
+  /* AI 自检勘误报告 + 撤销上次生成 */
   const proofBox = $('#libProof');
   if(proofBox){
     const P2 = S.lastProof;
-    if(!P2){
-      proofBox.innerHTML = '<div class="empty">还没有自检记录<br>用「AI 生成词库」后会在这里显示逐条勘误说明</div>';
+    const canUndo = !!(S.lastGen && S.lastGen.lang === activeId);
+    const undoHtml = canUndo
+      ? '<div class="row-gap" style="margin-bottom:8px"><button class="btn tiny ghost" id="undoGenBtn">↩ 撤销上次 AI 生成（' + esc(S.lastGen.lv || '') + '，+' + (S.lastGen.added || 0) + ' 词）</button></div>'
+      : '';
+    if(!P2 || P2.lang !== activeId){
+      proofBox.innerHTML = undoHtml + '<div class="empty">还没有自检记录<br>用「AI 生成词库」后会在这里显示逐条勘误说明</div>';
     } else {
       const lines = ['### 🤖 AI 自检勘误 · ' + esc(P2.lv) + '（入库 ' + P2.n + ' 词，修正 ' + P2.fixed + ' 条）', ''];
       if(P2.notes && P2.notes.length){
@@ -2300,8 +2270,10 @@ function renderLib(){
         lines.push('- 未发现错误');
       }
       lines.push('', '（生成于 ' + new Date(P2.at).toLocaleString() + '）');
-      proofBox.innerHTML = mdToHtml(lines.join('\n'));
+      proofBox.innerHTML = undoHtml + mdToHtml(lines.join('\n'));
     }
+    const ub = $('#undoGenBtn');
+    if(ub) ub.onclick = function(){ undoLastGen(); };
   }
 
   /* 已安装列表（仅当前语言） */
@@ -2354,6 +2326,7 @@ function aiQuickList(){
     ['📖 讲解单词', '讲解我刚才答错或不懂的单词，给出例句和记忆方法'],
     ['🔍 语法辨析', C.quickGrammar || ('详细讲解' + C.name + '中最容易混淆的语法点，并给 5 组例句。')],
     ['🎯 出 5 道题', '请按 ' + C.name + ' ' + (C.levels[C.levels.length - 1] || '') + ' 难度出 5 道选择题（先不给答案）。'],
+    ['🎯 易错词特训', '请根据上下文里的【易错单词】【易错语法】，针对我错误 / 遗忘次数最多的内容出 6 道练习题（先不给答案），并附上薄弱点分析。'],
     ['📅 7 天计划', '按我当前的等级，给我排一份 7 天' + C.name + '学习计划（含每天词汇量、语法点、练习方式）。'],
     ['🧠 助记法', '把下面这 10 个' + C.name + '单词编成好记的联想 / 谐音记忆法：'],
     ['🌐 翻译练习', C.translatePrompt || ('把这句话翻译成' + C.name + '并说明语感：我今天有点累，想早点回家。')],
@@ -2481,7 +2454,8 @@ function saveAICfg(){
   a.temp = isNaN(tv) ? 0.7 : tv;
   a.sys = $('#aiSys').value || activeCourse().sysPrompt || DEF_SYS;
   a.stream = $('#aiStream').checked;
-  saveState(); renderAI(); toast('AI 配置已保存');
+  if(SECURE_ACTIVE) secureStoreKey(a.key);
+  saveState(); renderAI(); toast('AI 配置已保存' + (SECURE_ACTIVE ? '（API Key 已加密存入系统安全存储）' : ''));
 }
 
 $('#aiCfgToggle').onclick = ()=>{
@@ -2521,18 +2495,60 @@ function libSnapshot(){
   return { byLv: byLv, lv: lv, total: WORDS.length, lvTotal: list.length, learned: learned, due: due, today: dayRec() };
 }
 
-/* 拼一段「本机词库与学习数据」给 AI 当上下文 */
+/* 遗忘数据 → AI 针对性练习：按错误 / 遗忘次数挑出当前语言的易错词与易错语法 */
+function weakWords(limit){
+  const list = [];
+  WORDS.forEach(function(w){
+    const r = S.rec[w.id];
+    if(!r) return;
+    const wrong = r.wrong || 0, lapses = r.lapses || 0;
+    if(wrong > 0 || lapses > 0) list.push({ w: w, r: r, score: wrong * 2 + lapses });
+  });
+  list.sort(function(a, b){ return (b.score - a.score) || ((a.r.iv || 0) - (b.r.iv || 0)); });
+  return list.slice(0, limit || 12);
+}
+function weakGrammar(limit){
+  const list = [];
+  GRAMMAR.forEach(function(x){
+    const r = grec(x.id);
+    if(!r) return;
+    const wrong = r.wrong || 0;
+    if(wrong > 0) list.push({ x: x, r: r });
+  });
+  list.sort(function(a, b){ return (b.r.wrong || 0) - (a.r.wrong || 0); });
+  return list.slice(0, limit || 8);
+}
+
+/* 拼一段「本机词库与学习数据」给 AI 当上下文（含易错词 / 易错语法，形成遗忘数据闭环） */
 function libContext(userText){
   try{
     const C = activeCourse();
     const st = libSnapshot();
     const t = String(userText || '');
-    let s2 = '【当前学习语言】' + C.name + '（' + C.native + '），等级体系 ' + C.levels.join(' / ') + '\n';
+    let s2 = '【当前学习语言】' + C.name + '（' + C.native + '），等级体系 ' + C.levels.join(' / ') + '，复习算法 ' + schedulerLabel() + '\n';
     s2 += '【本机词库与学习数据】（回答用户关于词库、进度、背单词的问题时可引用）\n';
     s2 += '词库总量 ' + st.total + ' 词；分级：' + Object.keys(st.byLv).map(function(k){ return k + ' ' + st.byLv[k]; }).join(' / ') + '\n';
     s2 += '当前学习等级 ' + st.lv + '：共 ' + st.lvTotal + ' 词，已学 ' + st.learned + '，待复习 ' + st.due
        + '；今日新学 ' + (st.today.n || 0) + '、复习 ' + (st.today.r || 0)
        + '；连续打卡 ' + (S.streak || 0) + ' 天\n';
+
+    /* 遗忘数据：易错单词 / 易错语法（优先用于出题与针对性练习） */
+    const weak = weakWords(15);
+    if(weak.length){
+      s2 += '【易错单词（按错误 / 遗忘次数排序，出题或复习建议时优先覆盖这些词）】\n';
+      weak.forEach(function(it){
+        const w = it.w, r = it.r;
+        s2 += w.w + '|' + w.kana + '|' + (w.zh || w.mean) + '|' + w.lv + '|错误 ' + (r.wrong || 0) + ' 次|遗忘 ' + (r.lapses || 0) + ' 次|间隔 ' + (r.iv ? fmtIv(r.iv) : '—') + '\n';
+      });
+    }
+    const wg = weakGrammar(8);
+    if(wg.length){
+      s2 += '【易错语法（答错次数排序）】\n';
+      wg.forEach(function(it){
+        s2 += '[' + it.x.lv + '] ' + it.x.g + '｜' + it.x.mean + '｜答错 ' + (it.r.wrong || 0) + ' 次\n';
+      });
+    }
+
     const libIds = langLibIds(activeId);
     if(libIds.length){
       s2 += '联网 / AI 词库：' + libIds.map(function(id){
@@ -2546,6 +2562,7 @@ function libContext(userText){
       if(!w || seen[w.id] || hits.length >= 40) return;
       seen[w.id] = 1; hits.push(w);
     };
+    weak.forEach(function(it){ push(it.w); });
     for(let i = 0; i < WORDS.length && hits.length < 16; i++){
       const w = WORDS[i];
       if(!w.w) continue;
@@ -2940,6 +2957,8 @@ function fillSettings(){
   $('#setTts').value = S.set.ttsMode || 'online';
   $('#setJlptDate').value = S.set.jlptDate || '';
   $('#setDefLang').value = (S.set.defLang === 'en') ? 'en' : 'zh';
+  if($('#setScheduler')) $('#setScheduler').value = schedulerId();
+  if($('#setReviewLimit')) $('#setReviewLimit').value = S.set.reviewLimit;
   $('#setRate').value = S.set.rate;
   $('#setRateVal').textContent = S.set.rate;
   $('#aboutCount').textContent = WORDS.length;
@@ -2950,12 +2969,15 @@ $('#setRate').oninput = ()=> $('#setRateVal').textContent = $('#setRate').value;
 $('#setTtsTest').onclick = ()=> speak(activeCourse().sample || 'こんにちは。');
 $('#setSave').onclick = ()=>{
   const newLang = $('#setLang') ? $('#setLang').value : activeId;
+  const prevScheduler = schedulerId();
   S.set.goal = Math.max(5, Math.min(200, parseInt($('#setGoal').value)||20));
   S.set.theme = $('#setTheme').value;
   S.set.ttsMode = $('#setTts').value;
   S.set.rate = parseFloat($('#setRate').value)||0.9;
   S.set.jlptDate = ($('#setJlptDate').value||'').trim();
   S.set.defLang = $('#setDefLang').value === 'en' ? 'en' : 'zh';
+  if($('#setScheduler')) S.set.scheduler = $('#setScheduler').value === 'sm2' ? 'sm2' : 'fsrs';
+  if($('#setReviewLimit')) S.set.reviewLimit = Math.max(10, Math.min(500, parseInt($('#setReviewLimit').value, 10) || 60));
   const lv = $('#setLevel').value;
   if(LEVELS.includes(lv)) S.set.level = lv;
   if(newLang && newLang !== activeId && COURSE_MAP[newLang]){
@@ -2964,14 +2986,17 @@ $('#setSave').onclick = ()=>{
     toast('设置已保存，已切换到「' + activeCourse().name + '」');
     return;
   }
-  applyTheme(); saveState(); renderLevelChips(); refreshHome(); toast('设置已保存');
+  applyTheme(); saveState(); renderLevelChips(); refreshHome(); renderVocab(); toast('设置已保存' + (prevScheduler !== schedulerId() ? ('，复习算法已切换为 ' + schedulerLabel() + '（旧记录已自动迁移）') : ''));
 };
 /* ---------- 导出 / 导入（大词库不会卡死：默认不导出词条，异步生成 + 截断预览 + 原生剪贴板） ---------- */
 let EXPORT_TEXT = '';
 function buildExport(full){
+  /* 导出永远不包含 API Key（即使当前运行在无安全存储的浏览器环境） */
+  const setCopy = Object.assign({}, S.set);
+  setCopy.ai = Object.assign({}, S.set.ai, { key: '' });
   const o = {
-    ver: S.ver, set: S.set, langLv: S.langLv, rec: S.rec, days: S.days, streak: S.streak, lastDay: S.lastDay,
-    kana: S.kana, fav: S.fav, aic: S.aic, chat: S.chat, lastProof: S.lastProof, grammar: S.grammar
+    ver: S.ver, set: setCopy, langLv: S.langLv, rec: S.rec, days: S.days, streak: S.streak, lastDay: S.lastDay,
+    kana: S.kana, fav: S.fav, aic: S.aic, chat: S.chat, lastProof: S.lastProof, lastGen: S.lastGen, grammar: S.grammar
   };
   const libs = {};
   Object.keys(S.libs || {}).forEach(function(id){
@@ -2981,7 +3006,7 @@ function buildExport(full){
     libs[id] = m;
   });
   o.libs = libs;
-  o._note = full ? '包含词库词条（完整导出）' : '默认导出不含词库词条，可在「词库」页重新下载';
+  o._note = (full ? '包含词库词条（完整导出）' : '默认导出不含词库词条，可在「词库」页重新下载') + '；API Key 不随备份导出，请重新填写';
   return o;
 }
 
@@ -3039,7 +3064,13 @@ $('#btnImport').onclick = function(){
       else if(oldLibs[id]){ merged[id] = oldLibs[id]; }
     });
     o.libs = merged;
+    const oldKey = (S.set && S.set.ai && S.set.ai.key) || '';
     mergeState(o);
+    /* 备份不含 API Key：导入后保留本机原有 Key（优先读安全存储） */
+    if(!S.set.ai.key){
+      const secKey = SECURE_ACTIVE ? (SECURE_BRIDGE ? SECURE_BRIDGE.secureGet('ai_key') : '') : '';
+      S.set.ai.key = (secKey && secKey !== 'null') ? secKey : oldKey;
+    }
     loadCourseData(S.set.lang || 'ja');
     applyCourseChrome();
     rebuildWords();
@@ -3049,6 +3080,7 @@ $('#btnImport').onclick = function(){
 };
 $('#btnReset').onclick = ()=>{
   if(!confirm('确定清空全部学习记录、设置与聊天记录？此操作不可恢复。')) return;
+  secureStoreKey('');
   localStorage.removeItem(LSKEY);
   S = JSON.parse(JSON.stringify(DEFAULT_STATE));
   loadCourseData('ja');
@@ -3092,6 +3124,7 @@ let booted = false;
 function boot(){
   if(booted) return; booted = true;
   loadState();
+  initSecureKey();
   applyTheme();
   // 新的一天重置连续天数判断
   if(S.lastDay && S.lastDay !== today()){

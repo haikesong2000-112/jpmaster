@@ -114,6 +114,56 @@ rivestire|rivestire|担任；具有（角色）|动|C1
 minare|minare|削弱；破坏|动|C1
 suscettibile|suscettibile|易受影响的；敏感的|形|C1
 consapevolmente|consapevolmente|有意识地；明知地|副|C1
+il pane|il pane|面包|名|A1
+il tavolo|il tavolo|桌子|名|A1
+la sedia|la sedia|椅子|名|A1
+la macchina|la macchina|汽车|名|A1
+la scuola|la scuola|学校|名|A1
+bere|bere|喝|动|A1
+andare|andare|去|动|A1
+vedere|vedere|看见|动|A1
+piccolo|piccolo|小的|形|A1
+buongiorno|buongiorno|早上好|叹|A1
+la famiglia|la famiglia|家庭；家人|名|A2
+l’amico|l’amico|朋友|名|A2
+il negozio|il negozio|商店|名|A2
+i soldi|i soldi|钱|名|A2
+il treno|il treno|火车|名|A2
+comprare|comprare|买|动|A2
+scrivere|scrivere|写|动|A2
+ascoltare|ascoltare|听|动|A2
+veloce|veloce|快的|形|A2
+presto|presto|早地；很快|副|A2
+il governo|il governo|政府|名|B1
+l’istruzione|l’istruzione|教育|名|B1
+la cultura|la cultura|文化|名|B1
+il progetto|il progetto|项目|名|B1
+la riunione|la riunione|会议|名|B1
+decidere|decidere|决定|动|B1
+partecipare|partecipare|参加|动|B1
+risolvere|risolvere|解决|动|B1
+necessario|necessario|必要的|形|B1
+perciò|perciò|因此；所以|副|B1
+l’economia|l’economia|经济|名|B2
+la politica|la politica|政治；政策|名|B2
+l’investimento|l’investimento|投资|名|B2
+l’analisi|l’analisi|分析|名|B2
+il rischio|il rischio|风险|名|B2
+garantire|garantire|保证|动|B2
+valutare|valutare|评估|动|B2
+proporre|proporre|提议；提出|动|B2
+senza dubbio|senza dubbio|毫无疑问|副|B2
+sostenibile|sostenibile|可持续的|形|B2
+la traiettoria|la traiettoria|轨迹；历程|名|C1
+la premessa|la premessa|前提|名|C1
+la sfumatura|la sfumatura|细微差别|名|C1
+la contropartita|la contropartita|补偿；对应面|名|C1
+la portata|la portata|规模；范围|名|C1
+comportare|comportare|导致；带来|动|C1
+chiarire|chiarire|阐明；弄清|动|C1
+eludere|eludere|回避；规避|动|C1
+categorico|categorico|明确的；断然的|形|C1
+in anticipo|in anticipo|事先；预先|副|C1
 `,
   grammar: [
     /* ---------------- A1 ---------------- */

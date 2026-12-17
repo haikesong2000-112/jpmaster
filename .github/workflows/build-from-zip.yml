@@ -43,44 +43,42 @@ jobs:
           echo "dir=proj" >> "$GITHUB_OUTPUT"
           echo "解压完成 → proj/"
 
-      - name: 2) 固定签名密钥（以后每次更新都能直接覆盖安装）
+      - name: 2) 注入签名密钥（来自 GitHub Actions Secrets，仓库内不保存 keystore）
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
           set -e
-          if [ ! -f jpm.keystore ]; then
-            keytool -genkeypair -keystore jpm.keystore \
-              -storepass jpmPass123 -keypass jpmPass123 \
-              -alias jpm -keyalg RSA -keysize 2048 -validity 10000 \
-              -dname "CN=JPMaster, OU=Personal, O=Local, L=Beijing, S=Beijing, C=CN"
-            echo "NEW_KEY=1" >> "$GITHUB_ENV"
-            echo "已生成新的签名密钥 jpm.keystore"
-          else
-            echo "复用仓库里已有的 jpm.keystore"
+          missing=""
+          [ -z "$ANDROID_KEYSTORE_BASE64" ] && missing="$missing ANDROID_KEYSTORE_BASE64"
+          [ -z "$ANDROID_KEYSTORE_PASSWORD" ] && missing="$missing ANDROID_KEYSTORE_PASSWORD"
+          [ -z "$ANDROID_KEY_ALIAS" ] && missing="$missing ANDROID_KEY_ALIAS"
+          [ -z "$ANDROID_KEY_PASSWORD" ] && missing="$missing ANDROID_KEY_PASSWORD"
+          if [ -n "$missing" ]; then
+            echo "::error::缺少签名 Secrets:$missing 。请在仓库 Settings → Secrets and variables → Actions 中配置后重试（README「签名与发布」有说明）。"
+            exit 1
           fi
-          ls -l jpm.keystore
+          KS="$RUNNER_TEMP/release.keystore"
+          echo "$ANDROID_KEYSTORE_BASE64" | base64 -d > "$KS"
+          chmod 600 "$KS"
+          echo "JPM_KEYSTORE_FILE=$KS" >> "$GITHUB_ENV"
+          echo "JPM_KEYSTORE_PASSWORD=$ANDROID_KEYSTORE_PASSWORD" >> "$GITHUB_ENV"
+          echo "JPM_KEY_ALIAS=$ANDROID_KEY_ALIAS" >> "$GITHUB_ENV"
+          echo "JPM_KEY_PASSWORD=$ANDROID_KEY_PASSWORD" >> "$GITHUB_ENV"
+          echo "签名密钥已注入（每次构建使用同一把私有密钥，仓库与日志中不出现密钥内容）"
 
-      - name: 3) 把新建的密钥存回仓库（只做一次，之后自动复用）
-        if: env.NEW_KEY == '1'
-        run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add -f jpm.keystore
-          git commit -m "chore: 保存固定签名 jpm.keystore（后续构建复用，升级无需卸载） [skip ci]" || true
-          if ! git push origin "HEAD:refs/heads/${GITHUB_REF_NAME}"; then
-            echo "::warning::jpm.keystore 推送失败（请检查 contents: write 权限或分支保护），下次构建可能无法复用同一签名"
-          fi
-
-      - name: 4) JDK 17
+      - name: 3) JDK 17
         uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '17'
 
-      - name: 5) Gradle 8.5
+      - name: 4) Gradle 8.5（使用仓库 Gradle Wrapper）
         uses: gradle/actions/setup-gradle@v3
-        with:
-          gradle-version: '8.5'
 
-      - name: 6) 确认 Android SDK 34（runner 自带，缺了自动补装）
+      - name: 5) 确认 Android SDK 34（runner 自带，缺了自动补装）
         run: |
           set -e
           SDK="${ANDROID_HOME:-$ANDROID_SDK_ROOT}"
@@ -99,33 +97,50 @@ jobs:
             "$SDKMGR" "platforms;android-34" "build-tools;34.0.0"
           fi
 
-      - name: 7) 编译 debug APK
+      - name: 6) 编译 debug APK（Gradle Wrapper）
         working-directory: ${{ steps.locate.outputs.dir }}
-        run: gradle --no-daemon assembleDebug
+        run: |
+          set -e
+          chmod +x ./gradlew
+          ./gradlew --no-daemon assembleDebug
 
-      - name: 8) 收集 APK
+      - name: 7) 校验 APK 签名并收集产物
         run: |
           set -e
           APK=$(find "${{ steps.locate.outputs.dir }}" -path '*outputs/apk/debug/*.apk' | head -n 1)
           echo "APK=$APK"
+          CERT=$(keytool -printcert -jarfile "$APK" | grep -i 'SHA256:' | head -n 1 | sed 's/.*SHA256: *//' | tr -d ': ' | tr 'a-f' 'A-F')
+          echo "APK 签名证书 SHA-256: $CERT"
+          if [ -z "$CERT" ]; then
+            echo "::error::无法读取 APK 签名证书"
+            exit 1
+          fi
+          if [ -n "${{ secrets.ANDROID_CERT_SHA256 }}" ]; then
+            EXPECT=$(echo "${{ secrets.ANDROID_CERT_SHA256 }}" | tr -d ': ' | tr 'a-f' 'A-F')
+            if [ "$CERT" != "$EXPECT" ]; then
+              echo "::error::APK 签名证书指纹与 ANDROID_CERT_SHA256 不一致，拒绝发布"
+              exit 1
+            fi
+            echo "签名证书指纹校验通过"
+          fi
           mkdir -p out
           cp "$APK" out/jpmaster-debug.apk
           ls -lh out
 
-      - name: 9) 上传 Artifacts
+      - name: 8) 上传 Artifacts
         uses: actions/upload-artifact@v4
         with:
           name: jpmaster-apk
           path: out/jpmaster-debug.apk
           if-no-files-found: error
 
-      - name: 10) 同步发布到 Release（手机可直接下载）
+      - name: 9) 同步发布到 Release（手机可直接下载）
         uses: softprops/action-gh-release@v2
         with:
           tag_name: apk-latest
           name: 语言骚舒者 APK（最新构建）
           body: |
-            自动云构建的 debug APK（Gradle 8.5 + android-34），包含 7 种语言：日语 / 西班牙语 / 韩语 / 法语 / 德语 / 俄语 / 意大利语。
-            签名固定为仓库里的 jpm.keystore，所以以后升级可以直接覆盖安装，不用先卸载。
+            自动云构建的 APK（Gradle 8.5 + android-34），包含 7 种语言：日语 / 西班牙语 / 韩语 / 法语 / 德语 / 俄语 / 意大利语。
+            使用仓库 Secrets 注入的私有签名密钥签名（仓库内不保存 keystore），同签名版本可直接覆盖安装。
             下载 `jpmaster-debug.apk` → 手机上点开安装（允许「安装未知来源应用」）。
           files: out/jpmaster-debug.apk

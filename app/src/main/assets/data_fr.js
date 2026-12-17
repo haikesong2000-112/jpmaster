@@ -113,6 +113,56 @@ assumer|assumer|承担；假定|动|C1
 saper|saper|削弱；破坏|动|C1
 susceptible|susceptible|易受影响的；敏感的|形|C1
 sciemment|sciemment|明知地；故意地|副|C1
+le pain|le pain|面包|名|A1
+la table|la table|桌子|名|A1
+la chaise|la chaise|椅子|名|A1
+la voiture|la voiture|汽车|名|A1
+l’école|l’école|学校|名|A1
+boire|boire|喝|动|A1
+aller|aller|去|动|A1
+voir|voir|看见|动|A1
+petit|petit|小的|形|A1
+bonsoir|bonsoir|晚上好|叹|A1
+la famille|la famille|家庭；家人|名|A2
+l’ami|l’ami|朋友|名|A2
+le magasin|le magasin|商店|名|A2
+l’argent|l’argent|钱|名|A2
+le train|le train|火车|名|A2
+acheter|acheter|买|动|A2
+écrire|écrire|写|动|A2
+écouter|écouter|听|动|A2
+rapide|rapide|快的|形|A2
+tôt|tôt|早地|副|A2
+le gouvernement|le gouvernement|政府|名|B1
+l’éducation|l’éducation|教育|名|B1
+la culture|la culture|文化|名|B1
+le projet|le projet|项目|名|B1
+la réunion|la réunion|会议|名|B1
+décider|décider|决定|动|B1
+participer|participer|参加|动|B1
+résoudre|résoudre|解决|动|B1
+de plus|de plus|此外；而且|副|B1
+nécessaire|nécessaire|必要的|形|B1
+l’économie|l’économie|经济|名|B2
+la politique|la politique|政治；政策|名|B2
+l’investissement|l’investissement|投资|名|B2
+l’analyse|l’analyse|分析|名|B2
+le risque|le risque|风险|名|B2
+garantir|garantir|保证|动|B2
+évaluer|évaluer|评估|动|B2
+proposer|proposer|提议；提出|动|B2
+sans doute|sans doute|毫无疑问；大概|副|B2
+durable|durable|可持续的|形|B2
+la trajectoire|la trajectoire|轨迹；历程|名|C1
+la prémisse|la prémisse|前提|名|C1
+la nuance|la nuance|细微差别|名|C1
+la contrepartie|la contrepartie|补偿；对应面|名|C1
+l’ampleur|l’ampleur|规模；广度|名|C1
+entraîner|entraîner|导致；带来|动|C1
+élucider|élucider|阐明；弄清|动|C1
+contourner|contourner|绕过；回避|动|C1
+catégorique|catégorique|明确的；断然的|形|C1
+d’avance|d’avance|事先；预先|副|C1
 `,
   grammar: [
     /* ---------------- A1 ---------------- */

@@ -840,6 +840,11 @@ html[data-theme="light"] .g-ex-title{color:#6b7488}
 html[data-theme="light"] .g-card .g-ex{border-bottom-color:#e2e7f1}
 html[data-theme="light"] .g-card .g-ex-jp{color:#1b2030}
 html[data-theme="light"] .g-card .g-ex-cn{color:#5b6478}
+.plan-note{
+  margin:8px 0 0;padding:8px 10px;border-radius:10px;font-size:12px;line-height:1.55;
+  background:rgba(240,180,41,.12);border:1px solid rgba(240,180,41,.35);color:var(--warn);
+}
+.plan-note b{color:var(--warn);font-weight:800}
 .g-opt{font-size:12.5px;line-height:1.4;padding:11px 8px;word-break:break-word}
 
 /* ===================== 多语言：语言切换条与自适应样式 ===================== */

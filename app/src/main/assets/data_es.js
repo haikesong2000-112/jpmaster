@@ -117,6 +117,56 @@ desempeñar|desempeñar|担任；扮演|动|C1
 menoscabar|menoscabar|损害；削弱|动|C1
 susceptible|susceptible|易受影响的；敏感的|形|C1
 a sabiendas|a sabiendas|明知地；故意地|副|C1
+el pan|el pan|面包|名|A1
+la mesa|la mesa|桌子|名|A1
+la silla|la silla|椅子|名|A1
+el coche|el coche|汽车|名|A1
+la escuela|la escuela|学校|名|A1
+beber|beber|喝|动|A1
+ir|ir|去|动|A1
+ver|ver|看见|动|A1
+pequeño|pequeño|小的|形|A1
+buenos días|buenos días|早上好|叹|A1
+la familia|la familia|家庭；家人|名|A2
+el amigo|el amigo|朋友|名|A2
+la tienda|la tienda|商店|名|A2
+el dinero|el dinero|钱|名|A2
+el tren|el tren|火车|名|A2
+comprar|comprar|买|动|A2
+escribir|escribir|写|动|A2
+escuchar|escuchar|听|动|A2
+rápido|rápido|快的|形|A2
+temprano|temprano|早地|副|A2
+el gobierno|el gobierno|政府|名|B1
+la educación|la educación|教育|名|B1
+la cultura|la cultura|文化|名|B1
+el proyecto|el proyecto|项目|名|B1
+la reunión|la reunión|会议|名|B1
+decidir|decidir|决定|动|B1
+participar|participar|参加|动|B1
+resolver|resolver|解决|动|B1
+además|además|此外|副|B1
+necesario|necesario|必要的|形|B1
+la economía|la economía|经济|名|B2
+la política|la política|政治；政策|名|B2
+la inversión|la inversión|投资|名|B2
+el análisis|el análisis|分析|名|B2
+el riesgo|el riesgo|风险|名|B2
+garantizar|garantizar|保证|动|B2
+evaluar|evaluar|评估|动|B2
+plantear|plantear|提出；阐述|动|B2
+sin duda|sin duda|毫无疑问|副|B2
+sostenible|sostenible|可持续的|形|B2
+la trayectoria|la trayectoria|轨迹；历程|名|C1
+la premisa|la premisa|前提|名|C1
+el matiz|el matiz|细微差别|名|C1
+la contrapartida|la contrapartida|补偿；对应面|名|C1
+la envergadura|la envergadura|规模；重要性|名|C1
+acarrear|acarrear|带来（后果）|动|C1
+dilucidar|dilucidar|阐明；弄清|动|C1
+soslayar|soslayar|回避；绕过|动|C1
+taxativo|taxativo|绝对的；明确的|形|C1
+de antemano|de antemano|事先；预先|副|C1
 `,
   grammar: [
     /* ---------------- A1 ---------------- */

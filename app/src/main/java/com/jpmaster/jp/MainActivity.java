@@ -1,14 +1,19 @@
 package com.jpmaster.jp;
 
 import android.annotation.SuppressLint;
+import android.annotation.TargetApi;
 import android.app.Activity;
 import android.content.Context;
 import android.content.Intent;
+import android.content.SharedPreferences;
 import android.media.MediaPlayer;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
+import android.security.keystore.KeyGenParameterSpec;
+import android.security.keystore.KeyProperties;
 import android.speech.tts.TextToSpeech;
+import android.util.Base64;
 import android.util.Log;
 import android.view.KeyEvent;
 import android.webkit.ConsoleMessage;
@@ -31,6 +36,7 @@ import java.io.OutputStream;
 import java.net.HttpURLConnection;
 import java.net.URL;
 import java.net.URLEncoder;
+import java.security.KeyStore;
 import java.security.MessageDigest;
 import java.util.ArrayList;
 import java.util.Iterator;
@@ -39,13 +45,18 @@ import java.util.Locale;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
+import javax.crypto.Cipher;
+import javax.crypto.KeyGenerator;
+import javax.crypto.SecretKey;
+import javax.crypto.spec.GCMParameterSpec;
+
 /**
  * 语言骚舒者（原「日本語マスター」）—— 原生壳（只使用 Android 系统 API，零第三方依赖）：
  *   · WebView 承载单页界面（assets/ui.html；开启 DOM Storage 供前端 localStorage 持久化）
  *   · 语音朗读：支持 7 种语言（日/西/韩/法/德/俄/意）；优先生成在线语音（下载 mp3 → 本机缓存 → MediaPlayer 播放），
  *     失败或关闭时回退系统 TTS（按 BCP-47 语言标签切换 Locale，如 ja-JP / es-ES / ko-KR / ru-RU）
  *   · {@code JpApp} JS 桥：speak / speakNet / prefetchTts / stopSpeak、同步 HTTP（get / post）、
- *     openExternal、toast、copyText、getVersion
+ *     openExternal、toast、copyText、secureSet / secureGet / secureRemove（Android Keystore 加密存储 API Key）、getVersion
  *   · 返回键先交给页面 {@code window.__handleBack()} 处理（关闭弹层 / 返回上一视图），未处理时退出
  */
 public class MainActivity extends Activity {
@@ -367,6 +378,85 @@ public class MainActivity extends Activity {
         }
     }
 
+    /* ================= 安全存储（API Key） =================
+     * Android 7.0+（API 23+）：AndroidKeyStore 生成不可导出的 AES-256 密钥，
+     *   用 AES/GCM 加密后存 SharedPreferences（v1:Base64(iv):Base64(ciphertext)）；
+     * Android 5.0–6.0（API 21–22）：没有 KeyGenParameterSpec，退化为私有 SharedPreferences 明文并记录日志。
+     */
+
+    private static final String SECURE_PREFS = "jpmaster_secure";
+    private static final String SECURE_KEY_ALIAS = "jpmaster_secure_aes_key";
+
+    private SharedPreferences securePrefs() {
+        return getSharedPreferences(SECURE_PREFS, Context.MODE_PRIVATE);
+    }
+
+    @TargetApi(Build.VERSION_CODES.M)
+    private SecretKey getOrCreateSecureKey() throws Exception {
+        KeyStore ks = KeyStore.getInstance("AndroidKeyStore");
+        ks.load(null);
+        if (ks.containsAlias(SECURE_KEY_ALIAS)) {
+            return (SecretKey) ks.getKey(SECURE_KEY_ALIAS, null);
+        }
+        KeyGenerator kg = KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, "AndroidKeyStore");
+        kg.init(new KeyGenParameterSpec.Builder(SECURE_KEY_ALIAS,
+                KeyProperties.PURPOSE_ENCRYPT | KeyProperties.PURPOSE_DECRYPT)
+                .setBlockModes(KeyProperties.BLOCK_MODE_GCM)
+                .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)
+                .setKeySize(256)
+                .build());
+        return kg.generateKey();
+    }
+
+    private boolean secureSetRaw(String name, String value) {
+        try {
+            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.M) {
+                Log.w(TAG, "Android < 6.0：安全存储退化为应用私有 SharedPreferences（未加密）");
+                return securePrefs().edit().putString("plain_" + name, value).commit();
+            }
+            SecretKey key = getOrCreateSecureKey();
+            Cipher cipher = Cipher.getInstance("AES/GCM/NoPadding");
+            cipher.init(Cipher.ENCRYPT_MODE, key);
+            byte[] iv = cipher.getIV();
+            byte[] ct = cipher.doFinal(value.getBytes("UTF-8"));
+            String stored = "v1:" + Base64.encodeToString(iv, Base64.NO_WRAP) + ":" + Base64.encodeToString(ct, Base64.NO_WRAP);
+            return securePrefs().edit().putString(name, stored).remove("plain_" + name).commit();
+        } catch (Exception e) {
+            Log.w(TAG, "secureSet failed", e);
+            return false;
+        }
+    }
+
+    private String secureGetRaw(String name) {
+        try {
+            SharedPreferences sp = securePrefs();
+            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.M) {
+                return sp.getString("plain_" + name, null);
+            }
+            String stored = sp.getString(name, null);
+            if (stored == null || !stored.startsWith("v1:")) return null;
+            String[] parts = stored.split(":");
+            if (parts.length != 3) return null;
+            SecretKey key = getOrCreateSecureKey();
+            Cipher cipher = Cipher.getInstance("AES/GCM/NoPadding");
+            cipher.init(Cipher.DECRYPT_MODE, key,
+                    new GCMParameterSpec(128, Base64.decode(parts[1], Base64.NO_WRAP)));
+            byte[] plain = cipher.doFinal(Base64.decode(parts[2], Base64.NO_WRAP));
+            return new String(plain, "UTF-8");
+        } catch (Exception e) {
+            Log.w(TAG, "secureGet failed", e);
+            return null;
+        }
+    }
+
+    private void secureRemoveRaw(String name) {
+        try {
+            securePrefs().edit().remove(name).remove("plain_" + name).commit();
+        } catch (Exception e) {
+            Log.w(TAG, "secureRemove failed", e);
+        }
+    }
+
     /* ================= 暴露给 JS 的桥 ================= */
     public class Bridge {
 
@@ -426,6 +516,28 @@ public class MainActivity extends Activity {
             });
         }
 
+        /** 安全存储：把敏感值（如 AI API Key）用 Android Keystore AES-GCM 加密保存；成功返回 true */
+        @JavascriptInterface
+        public boolean secureSet(String name, String value) {
+            if (name == null || name.isEmpty() || value == null) return false;
+            return secureSetRaw(name, value);
+        }
+
+        /** 安全存储：读取；不存在或解密失败返回 null */
+        @JavascriptInterface
+        public String secureGet(String name) {
+            if (name == null || name.isEmpty()) return null;
+            return secureGetRaw(name);
+        }
+
+        /** 安全存储：删除 */
+        @JavascriptInterface
+        public void secureRemove(String name) {
+            if (name == null || name.isEmpty()) return;
+            secureRemoveRaw(name);
+        }
+
+        /** 立即停止当前朗读 / 播放 */
         @JavascriptInterface
         public void stopSpeak() {
             speakSeq.incrementAndGet();
@@ -574,7 +686,7 @@ public class MainActivity extends Activity {
 
         @JavascriptInterface
         public String getVersion() {
-            return "2.0";
+            return "2.1";
         }
 
     }

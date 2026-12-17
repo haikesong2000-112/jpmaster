@@ -10,10 +10,14 @@ captures/
 .externalNativeBuild/
 local.properties
 
-# ---------- 本机签名配置（如使用自己的正式签名，可建 keystore.properties） ----------
-# 注意：jpm.keystore 是本项目的固定签名密钥，云构建与本地构建都依赖它，
-# 因此有意提交到仓库，不要加入忽略规则（详见 README「固定签名」一节）。
+# ---------- 本机签名配置（v2.1 起仓库不再保存任何签名密钥） ----------
+# 签名 keystore 与密码放在仓库外（桌面 signing\ 或 CI Secrets），
+# 本地构建可通过环境变量 JPM_KEYSTORE_* 或 keystore.properties 提供，均不入库。
 keystore.properties
+*.keystore
+*.jks
+signing/
+
 
 # ---------- 日志与临时文件 ----------
 *.log

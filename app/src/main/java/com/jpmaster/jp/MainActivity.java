@@ -246,14 +246,30 @@ public class MainActivity extends Activity {
      */
     private File extractLetterAsset(String text, String langCode) {
         if (text == null || text.isEmpty() || text.length() > 4) return null;
+        return extractBundledAudio(text, langCode, "letter_audio", "letter_", "extractLetterAsset");
+    }
+
+    /**
+     * 离线词句发音：APK 内置常用单词与例句的 mp3（assets/offline_audio/<lang>/<md5(lang|text)>.mp3），
+     * 解决部分单词与整句在线合成失败（如有道对多词短语 / 例句返回 500）导致点击无声的问题。
+     * 命中时复制到 filesDir/tts/offline_*.mp3 本地播放；未命中返回 null 走在线 TTS。
+     */
+    private File extractOfflineAsset(String text, String langCode) {
+        if (text == null || text.isEmpty() || text.length() > 400) return null;
+        return extractBundledAudio(text, langCode, "offline_audio", "offline_", "extractOfflineAsset");
+    }
+
+    /** 从 assets/<folder>/<lang>/<md5(lang|text)>.mp3 复制内置音频到缓存并返回本地文件；不存在返回 null */
+    private File extractBundledAudio(String text, String langCode, String folder, final String prefix, String logTag) {
+        if (text == null || text.isEmpty() || langCode == null || langCode.isEmpty()) return null;
         final String key = md5(langCode + "|" + text);
-        final String assetPath = "letter_audio/" + langCode + "/" + key + ".mp3";
+        final String assetPath = folder + "/" + langCode + "/" + key + ".mp3";
         InputStream in = null;
         try {
             try { in = getAssets().open(assetPath); } catch (Exception e) { return null; }
             File dir = new File(getFilesDir(), "tts");
             if (!dir.exists()) dir.mkdirs();
-            File out = new File(dir, "letter_" + key + ".mp3");
+            File out = new File(dir, prefix + key + ".mp3");
             if (isUsableAudioFile(out)) return out;
             File tmp = new File(dir, out.getName() + ".part" + System.nanoTime());
             try {
@@ -279,7 +295,7 @@ public class MainActivity extends Activity {
                 }
                 return isUsableAudioFile(out) ? out : null;
             } catch (Exception e) {
-                Log.w(TAG, "extractLetterAsset write fail", e);
+                Log.w(TAG, logTag + " write fail", e);
                 try { tmp.delete(); } catch (Exception ignored) {}
                 return null;
             }
@@ -302,6 +318,23 @@ public class MainActivity extends Activity {
         } catch (Exception e) {
             return false;
         }
+    }
+
+    /**
+     * 判断朗读文本是否为词组 / 句子（含空白、句读标点，或超出单个单词的常见长度）：
+     * 有道词典发音对多词短语与整句大量返回 500（returned null audio），这类文本应优先走 Google TTS。
+     */
+    private static boolean looksLikePhrase(String text, String langCode) {
+        if (text == null) return false;
+        for (int i = 0; i < text.length(); i++) {
+            char c = text.charAt(i);
+            if (Character.isWhitespace(c)) return true;
+            if (",.!?;:\"()".indexOf(c) >= 0) return true;
+            if (c == '\u3001' || c == '\u3002' || c == '\uFF0C' || c == '\uFF01' || c == '\uFF1F' || c == '\uFF1B'
+                    || c == '\uFF1A' || c == '\u2026' || c == '\u300C' || c == '\u300D' || c == '\u300E' || c == '\u300F') return true;
+        }
+        final int n = text.codePointCount(0, text.length());
+        return "ja".equals(langCode) ? n > 10 : n > 14;
     }
 
     /** 依次尝试多个免费 TTS 源，下载成功即原子写入 filesDir/tts 并返回文件；lang 为 ja / es / ko / fr / de / ru / it */
@@ -330,20 +363,25 @@ public class MainActivity extends Activity {
         }
 
         List<String[]> sources = new ArrayList<>();
-        if ("ja".equals(langCode)) {
-            // 1) 有道词典发音（国内可直连，mp3）
-            sources.add(new String[]{"https://dict.youdao.com/dictvoice?le=jap&audio=" + enc, UA_PC});
-            // 2) 百度翻译 TTS
-            sources.add(new String[]{"https://fanyi.baidu.com/gettts?lan=jap&spd=3&source=web&text=" + enc, UA_PC});
-            // 3) Google Translate TTS
-            sources.add(new String[]{"https://translate.google.com/translate_tts?ie=UTF-8&client=tw-ob&tl=ja&q=" + enc, UA_PC});
+        final String tl = ("es".equals(langCode) || "ko".equals(langCode) || "fr".equals(langCode)
+                || "de".equals(langCode) || "ru".equals(langCode) || "it".equals(langCode)) ? langCode : "en";
+        final String gtl = "ja".equals(langCode) ? "ja" : tl;
+        final String youdao = "https://dict.youdao.com/dictvoice?le=" + ("ja".equals(langCode) ? "jap" : tl) + "&audio=" + enc;
+        final String googleA = "https://translate.google.com/translate_tts?ie=UTF-8&client=tw-ob&tl=" + gtl + "&q=" + enc;
+        final String googleB = "https://translate.googleapis.com/translate_tts?ie=UTF-8&client=gtx&tl=" + gtl + "&q=" + enc;
+        final String baidu = "https://fanyi.baidu.com/gettts?lan=jap&spd=3&source=web&text=" + enc;
+        if (looksLikePhrase(cleanText, langCode)) {
+            // 词组 / 例句：Google TTS 对多语言整句稳定返回 mp3；有道仅对较短且不含句末标点的词组兜底
+            sources.add(new String[]{googleA, UA_PC});
+            sources.add(new String[]{googleB, UA_PC});
+            if ("ja".equals(langCode)) sources.add(new String[]{baidu, UA_PC});
+            if (cleanText.length() <= 24 && !cleanText.matches(".*[.!?。！？].*")) sources.add(new String[]{youdao, UA_PC});
         } else {
-            // 其他语言：优先有道词典发音（实测 es/ko/fr/de/ru/it 均可返回 mp3），再尝试 Google Translate TTS，最后回退系统 TTS
-            String tl = ("es".equals(langCode) || "ko".equals(langCode) || "fr".equals(langCode)
-                    || "de".equals(langCode) || "ru".equals(langCode) || "it".equals(langCode)) ? langCode : "en";
-            sources.add(new String[]{"https://dict.youdao.com/dictvoice?le=" + tl + "&audio=" + enc, UA_PC});
-            sources.add(new String[]{"https://translate.google.com/translate_tts?ie=UTF-8&client=tw-ob&tl=" + tl + "&q=" + enc, UA_PC});
-            sources.add(new String[]{"https://translate.googleapis.com/translate_tts?ie=UTF-8&client=gtx&tl=" + tl + "&q=" + enc, UA_PC});
+            // 单个单词：优先有道词典发音（国内可直连），失败自动回退 Google TTS
+            sources.add(new String[]{youdao, UA_PC});
+            sources.add(new String[]{googleA, UA_PC});
+            sources.add(new String[]{googleB, UA_PC});
+            if ("ja".equals(langCode)) sources.add(new String[]{baidu, UA_PC});
         }
 
         for (String[] src : sources) {
@@ -622,8 +660,10 @@ public class MainActivity extends Activity {
                     File f = extractLetterAsset(txt, langCode);
                     if (seq != speakSeq.get()) return;
                     if (f != null) { playLocal(f, r, seq, txt, tag); return; }
-                    // 兜底：内置资源缺失时走在线语音，再失败回退系统 TTS
-                    File g = fetchTtsFile(txt, langCode, seq);
+                    // 兜底：内置字母资源缺失时先查内置词句音频，再走在线语音，最后回退系统 TTS
+                    File g = extractOfflineAsset(txt, langCode);
+                    if (seq != speakSeq.get()) return;
+                    if (g == null) g = fetchTtsFile(txt, langCode, seq);
                     if (seq != speakSeq.get()) return;
                     if (g != null) playLocal(g, r, seq, txt, tag);
                     else if (seq == speakSeq.get()) systemSpeak(txt, tag);
@@ -656,6 +696,7 @@ public class MainActivity extends Activity {
                 @Override public void run() {
                     if (seq != speakSeq.get()) return;
                     File f = extractLetterAsset(txt, langCode);      // 字母 / 假名字符直接命中内置音频，无需联网
+                    if (f == null) f = extractOfflineAsset(txt, langCode);   // 内置单词 / 例句离线音频（不依赖网络）
                     if (f == null) f = fetchTtsFile(txt, langCode, seq);
                     if (seq != speakSeq.get()) return;
                     if (f != null) playLocal(f, r, seq, txt, tag);
@@ -851,7 +892,7 @@ public class MainActivity extends Activity {
 
         @JavascriptInterface
         public String getVersion() {
-            return "2.3";
+            return "2.4";
         }
 
     }

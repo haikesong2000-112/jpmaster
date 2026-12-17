@@ -13,7 +13,7 @@ const $$ = s => Array.from(document.querySelectorAll(s));
 const LSKEY = 'jpmaster.v1';
 const BRIDGE = (typeof window.JpApp !== 'undefined') ? window.JpApp : null;
 const DAY = 86400000;
-const APP_VERSION = (BRIDGE && BRIDGE.getVersion) ? BRIDGE.getVersion() : '2.1';
+const APP_VERSION = (BRIDGE && BRIDGE.getVersion) ? BRIDGE.getVersion() : '2.4';
 const LibCore = window.LibCore || {};
 const Scheduler = window.Scheduler || null;
 const ExamCore = window.ExamCore || null;
@@ -210,9 +210,17 @@ function mergeState(o){
   if(!S.exams.ja && (S.set.jlptDate || S.set.jlptLv)) S.exams.ja = { date: String(S.set.jlptDate || '').trim(), level: String(S.set.jlptLv || '').trim() };
   Object.keys(S.exams).forEach(function(id){
     const e = S.exams[id];
-    if(!e || typeof e !== 'object'){ delete S.exams[id]; return; }
+    if(!e || typeof e !== 'object' || !COURSE_MAP[id]){ delete S.exams[id]; return; }
     e.date = typeof e.date === 'string' ? e.date.trim() : '';
     e.level = typeof e.level === 'string' ? e.level.trim() : '';
+    /* 考试目标等级必须属于该语言的等级体系，避免历史存档 / 切换语言把别的等级方案带过来 */
+    const cls = (COURSE_MAP[id] && COURSE_MAP[id].levels) || [];
+    if(e.level && !cls.includes(e.level)) e.level = '';
+  });
+  /* 各语言上次选中的等级同样逐语言校验，非法值剔除 */
+  Object.keys(S.langLv).forEach(function(id){
+    const cls = (COURSE_MAP[id] && COURSE_MAP[id].levels) || [];
+    if(S.langLv[id] !== 'ALL' && !cls.includes(S.langLv[id])) delete S.langLv[id];
   });
   ['rec','days','kana','fav','aic','libs'].forEach(function(k){
     if(!S[k] || typeof S[k] !== 'object' || Array.isArray(S[k])) S[k] = {};
@@ -362,7 +370,8 @@ function fmtDateCn(d){
 
 /* ---------------- 通用考试倒计时（exam-core.js） ----------------
    JLPT 自动按官方 7 月 / 12 月第一个周日计算；
-   DELE / TOPIK / DELF-DALF / Goethe / ТРКИ / CILS-CELI 由用户填写报名场次日期；
+   DELE / TOPIK / DELF-DALF / Goethe / ТРКИ / CILS-CELI 未填写日期时按常见考季估算下一场预计考期，
+   填写报名场次日期后按自定义考期计算；
    每门语言独立保存 { date, level }（S.exams[lang]）。 */
 function examState(id){
   id = id || activeId;
@@ -373,9 +382,33 @@ function examState(id){
 function examLevel(){
   const C = activeCourse();
   const st = examState();
-  let lv = st.level || S.set.level;
-  if(!C.levels.includes(lv)) lv = C.levels.includes(S.set.level) ? S.set.level : C.levels[0];
-  return lv;
+  const cls = C.levels || [];
+  const saved = (S.langLv || {})[activeId];
+  /* 优先级：倒计时卡里明确选择的目标等级 → 当前学习等级 → 该语言上次选中的等级 → 该语言首个等级；
+     所有候选都必须属于当前语言的等级体系，避免把其他语言的等级（如 N5 出现在西班牙语里）显示出来 */
+  if(ExamCore && ExamCore.pickLevel) return ExamCore.pickLevel(cls, [st.level, S.set.level, saved]);
+  if(cls.includes(st.level)) return st.level;
+  if(cls.includes(S.set.level)) return S.set.level;
+  if(cls.includes(saved)) return saved;
+  return cls[0];
+}
+/* 切换当前学习等级并同步考试目标等级：勾选具体等级时目标跟随，
+   避免设置页 / 首页 / 倒计时卡显示的等级互相不一致（如设置里改等级后目标仍停留在旧等级）。 */
+function setCourseLevel(lv, opts){
+  opts = opts || {};
+  if(!LEVELS.includes(lv)) return false;
+  const C = activeCourse();
+  const cls = C.levels || [];
+  S.set.level = lv;
+  const st = examState();
+  if(cls.includes(lv)){
+    st.level = lv;
+    if(activeId === 'ja') S.set.jlptLv = lv;
+  } else if(st.level && !cls.includes(st.level)){
+    st.level = cls.includes(S.langLv && S.langLv[activeId]) ? S.langLv[activeId] : (cls[0] || '');
+  }
+  if(opts.save !== false) saveState();
+  return true;
 }
 function examInfo(){
   const C = activeCourse();
@@ -410,7 +443,14 @@ function renderJlpt(){
   } else {
     card.classList.remove('exam-empty');
     $('#jlptDays').textContent = info.days;
-    $('#jlptDate').textContent = info.ended ? ('考期已过 · ' + fmtDateCn(info.next) + '（可在设置更新）') : ((info.custom ? '自定义考期 · ' : '下一场 · ') + fmtDateCn(info.next));
+    const dateLine = info.ended
+      ? ('考期已过 · ' + fmtDateCn(info.next) + '（可在设置更新）')
+      : info.custom
+        ? ('自定义考期 · ' + fmtDateCn(info.next))
+        : info.estimated
+          ? ('预计下一场 · ' + fmtDateCn(info.next) + '（常规考季估算，以官方为准）')
+          : ('下一场 · ' + fmtDateCn(info.next));
+    $('#jlptDate').textContent = dateLine;
     $('#jlptLv').textContent = '目标 ' + lv;
     $('#jlptBar').style.width = info.pct + '%';
     $('#jlptPct').textContent = '备考进度 ' + info.pct + '%';
@@ -433,6 +473,7 @@ function renderJlpt(){
     else {
       t += ' ' + examPhaseHint(info);
       if(info.custom && info.auto) t += '（当前使用设置里填写的自定义考期）';
+      else if(info.estimated) t += '（尚未填写准确日期，当前按常见考季估算下一场，可在设置里填写你的考试日期）';
     }
     hint.textContent = t;
   }
@@ -449,7 +490,7 @@ function renderLevelChips(){
     const box=$(sel); if(!box) return;
     box.innerHTML = html;
     box.querySelectorAll('button').forEach(b=> b.onclick = ()=>{
-      S.set.level = b.dataset.lv; saveState();
+      setCourseLevel(b.dataset.lv);
       renderLevelChips(); refreshHome(); if(curView==='vocab') renderVocab();
     });
   });
@@ -3183,14 +3224,14 @@ function applyCourseChrome(){
   setText('#grammarHint', '离线内置' + C.name + ' ' + C.levelDesc + ' 语法：掌握结构、释义、易错点与双语例句；卡片学习按「需巩固 / 模糊 / 已掌握」记录进度，语法练习支持 5 种题型与易错特训。');
   setText('#aboutVer', '语言骚舒者 v' + APP_VERSION);
 
-  /* 首页考试倒计时卡：所有语言都显示（日语 JLPT 自动考期；其他语言引导填写报名场次） */
+  /* 首页考试倒计时卡：所有语言都显示（JLPT 官方自动考期；其他语言按常见考季估算预计考期，可填写准确日期覆盖） */
   setDisp('#jlptCard', true);
   const exCfg = C.exam || { name: C.name + ' 考试', label: C.name + ' 考试倒计时', hint: '' };
   const exTitle = $('#jlptTitle'); if(exTitle) exTitle.textContent = '🎯 ' + (exCfg.label || (exCfg.name + ' 考试倒计时'));
   /* 设置里的考试日期 */
   setDisp('#lblJlptDate', true);
   setDisp('#setJlptDate', true);
-  setText('#lblJlptDate', isJa ? 'JLPT 考试日期（留空 = 自动按官方 7月/12月首个周日）' : (exCfg.name + ' 考试日期（按你报名的场次填写；留空 = 待设置）'));
+  setText('#lblJlptDate', isJa ? 'JLPT 考试日期（留空 = 自动按官方 7月/12月首个周日）' : (exCfg.name + ' 考试日期（按你报名的场次填写；留空 = 按常见考季估算下一场预计日期）'));
   setText('#examSetHint', exCfg.hint || '');
 
   /* 词库页：日语显示内置在线词表源；其他语言显示说明卡片 */
@@ -3282,7 +3323,10 @@ function switchCourse(id){
   S.set.lang = id;
   const C = loadCourseData(id);
   const saved = S.langLv[id];
-  S.set.level = (saved && C.levels.includes(saved)) ? saved : C.levels[0];
+  S.set.level = (saved && (C.levels.includes(saved) || saved === 'ALL')) ? saved : C.levels[0];
+  /* 考试目标等级若不属于当前语言（历史存档 / 其他等级体系），清空后回退到当前学习等级 */
+  const exStCur = examState(id);
+  if(exStCur.level && !C.levels.includes(exStCur.level)) exStCur.level = '';
   G_LV = S.set.level === 'ALL' ? C.levels[0] : S.set.level;
   const a = S.set.ai || (S.set.ai = {});
   if(!a.sys || isDefaultSys(a.sys)) a.sys = C.sysPrompt || DEF_SYS;
@@ -3335,15 +3379,22 @@ $('#setSave').onclick = ()=>{
   if(examDateVal && ExamCore && typeof ExamCore.parseYmd === 'function' && !ExamCore.parseYmd(examDateVal)){
     toast('考试日期格式不正确，请重新选择'); return;
   }
+  const curC = activeCourse();
+  const lvRaw = $('#setLevel') ? $('#setLevel').value : '';
+  const lv = LEVELS.includes(lvRaw) ? lvRaw : '';
   const exSt = examState(activeId);
   exSt.date = examDateVal;
-  if(!exSt.level) exSt.level = S.set.level;
+  if(lv && curC.levels.includes(lv)){
+    S.set.level = lv;
+    exSt.level = lv;                         // 考试目标等级跟随设置里选择的等级，避免停留在旧等级
+    if(activeId === 'ja') S.set.jlptLv = lv;
+  } else if(exSt.level && !curC.levels.includes(exSt.level)){
+    exSt.level = curC.levels.includes(S.set.level) ? S.set.level : curC.levels[0];
+  }
   if(activeId === 'ja') S.set.jlptDate = examDateVal;
   S.set.defLang = $('#setDefLang').value === 'en' ? 'en' : 'zh';
   if($('#setScheduler')) S.set.scheduler = $('#setScheduler').value === 'sm2' ? 'sm2' : 'fsrs';
   if($('#setReviewLimit')) S.set.reviewLimit = Math.max(10, Math.min(500, parseInt($('#setReviewLimit').value, 10) || 60));
-  const lv = $('#setLevel').value;
-  if(LEVELS.includes(lv)) S.set.level = lv;
   if(newLang && newLang !== activeId && COURSE_MAP[newLang]){
     applyTheme();
     switchCourse(newLang);

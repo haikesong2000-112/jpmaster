@@ -166,8 +166,10 @@ test('课程注册表：7 门语言齐全且元数据完整', () => {
       assert.ok(c.exam.hint && c.exam.label, 'JLPT 考试配置应包含 label / hint');
     } else {
       assert.deepEqual(Array.from(c.levels), CEFR);
+      const autoMap = { es: 'dele', ko: 'topik', fr: 'delf', de: 'goethe', ru: 'torfl', it: 'cils' };
       assert.ok(c.exam && c.exam.name && c.exam.label && c.exam.hint, `${where} 应配置考试倒计时（DELE/TOPIK/DELF 等）`);
-      assert.equal(c.exam.auto, null, `${where} 非自动考期`);
+      assert.equal(c.exam.auto, autoMap[c.id], `${where} 应配置对应的常见考季（未填日期时估算下一场预计考期）`);
+      assert.match(c.exam.hint, /预计|以官方为准/, `${where} 考期说明应注明为预计 / 以官方为准`);
       assert.ok(SCRIPT_RULES[c.script], `${where} script 类型非法：${c.script}`);
     }
   }

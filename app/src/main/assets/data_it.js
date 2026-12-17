@@ -16,7 +16,7 @@ window.COURSE_EXTRA.it = {
   levels: ['A1', 'A2', 'B1', 'B2', 'C1'],
   levelNames: { A1: 'A1 入门', A2: 'A2 基础', B1: 'B1 进阶', B2: 'B2 中高级', C1: 'C1 高级' },
   levelDesc: 'CEFR A1 → C1',
-  exam: { name: 'CILS / CELI', label: 'CILS / CELI 考试倒计时', auto: null, hint: 'CILS（锡耶纳外国人大学）与 CELI（佩鲁贾外国人大学）按考季组织；请在设置中填写你的考试日期。' },
+  exam: { name: 'CILS / CELI', label: 'CILS / CELI 考试倒计时', auto: 'cils', hint: 'CILS（锡耶纳外国人大学）与 CELI（佩鲁贾外国人大学）按考季组织（常见 4/6/10/12 月）。留空时按常规考季估算下一场预计日期（具体以官方公布为准）；可在设置中填写你的准确日期。' },
   chartName: '字母与发音',
   chartTitle: '意大利语字母表',
   quizTitle: '字母测验',

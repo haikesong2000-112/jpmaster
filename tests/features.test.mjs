@@ -67,21 +67,34 @@ test('exam-core：自定义考期覆盖自动考期，过期考期标记 ended',
   assert.equal(ExamCore.parseYmd('abc'), null);
 });
 
-test('exam-core：其他语言考试倒计时（DELE/TOPIK/…）未设置引导、设置后计算', () => {
+test('exam-core：其他语言考试未填日期时按常见考季估算下一场（不再空白），填写自定义日期后覆盖', () => {
   const now = new Date(2026, 11, 17);
+  const expected = { es: 'dele', ko: 'topik', fr: 'delf', de: 'goethe', ru: 'torfl', it: 'cils' };
   for (const id of ['es', 'ko', 'fr', 'de', 'ru', 'it']) {
     const cfg = COURSE_MAP[id].exam;
     assert.ok(cfg && cfg.name && cfg.label && cfg.hint, `${id} 应有考试配置`);
-    const empty = ExamCore.computeExam(cfg, {}, now);
-    assert.equal(empty.hasDate, false, `${id} 未设日期时 hasDate=false`);
-    assert.equal(empty.days, null);
-    assert.equal(empty.next, null);
-    assert.equal(empty.name, cfg.name);
+    assert.equal(cfg.auto, expected[id], `${id} 应绑定对应的常见考季`);
+
+    const est = ExamCore.computeExam(cfg, {}, now);
+    assert.equal(est.hasDate, true, `${id} 未设日期时也应给出预计考期（倒计时不空白）`);
+    assert.equal(est.auto, true);
+    assert.equal(est.custom, false);
+    assert.equal(est.estimated, true, `${id} 未填日期时应标记为估算考期`);
+    assert.equal(est.ended, false);
+    assert.ok(est.next instanceof Date && est.next >= new Date(2026, 11, 17), `${id} 预计考期应在今天之后`);
+    assert.ok(Number.isInteger(est.days) && est.days >= 0 && est.days <= 366, `${id} 倒计时应为有效天数`);
+    assert.match(est.dateStr, /^\d{4}-\d{2}-\d{2}$/);
+    assert.ok(est.pct >= 0 && est.pct <= 100);
+    assert.equal(est.name, cfg.name);
+    assert.ok(Array.isArray(ExamCore.scheduleDates(ExamCore.AUTO_SCHEDULES[cfg.auto], now)));
+    /* 考季规则落在对应星期：DELE 周六、TOPIK 周日、DELF 周日、Goethe 周六、TORFL 周六、CILS 周六 */
+    const weekday = { es: 6, ko: 0, fr: 0, de: 6, ru: 6, it: 6 }[id];
+    assert.equal(est.next.getDay(), weekday, `${id} 预计考期应落在规则星期`);
 
     const set = ExamCore.computeExam(cfg, { date: '2027-03-01' }, now);
     assert.equal(set.hasDate, true);
-    assert.equal(set.auto, false);
     assert.equal(set.custom, true);
+    assert.equal(set.estimated, false, '填写准确日期后不再标记为估算');
     assert.equal(set.dateStr, '2027-03-01');
     assert.equal(set.days, Math.round((new Date(2027, 2, 1) - now) / 86400000));
     assert.ok(set.pct >= 0 && set.pct <= 100);
@@ -89,7 +102,22 @@ test('exam-core：其他语言考试倒计时（DELE/TOPIK/…）未设置引导
     const ended = ExamCore.computeExam(cfg, { date: '2026-11-01' }, now);
     assert.equal(ended.ended, true);
     assert.equal(ended.days, 0);
+    assert.equal(ended.pct, 100);
   }
+});
+
+test('exam-core：预计考期随日期滚动，JLPT 官方考期不标记为估算', () => {
+  const ja = ExamCore.computeExam(COURSE_MAP.ja.exam, {}, new Date(2026, 11, 17));
+  assert.equal(ja.estimated, false, 'JLPT 为官方规则，不属于估算');
+  /* DELE：2026-12-17 之后下一场为 2027 年 4 月第 2 个周六（2027-04-10） */
+  const es = ExamCore.computeExam(COURSE_MAP.es.exam, {}, new Date(2026, 11, 17));
+  assert.equal(es.dateStr, '2027-04-10');
+  assert.equal(ExamCore.ymd(ExamCore.nthWeekday(2027, 3, 2, 6)), '2027-04-10');
+  /* 一年之后下一次估算自动滚动到下一考季，而不是显示过期日期 */
+  const es2 = ExamCore.computeExam(COURSE_MAP.es.exam, {}, new Date(2027, 5, 1));
+  assert.equal(es2.estimated, true);
+  assert.ok(es2.next > new Date(2027, 5, 1));
+  assert.equal(es2.ended, false);
 });
 
 /* ============================ grammar-core.js ============================ */
@@ -194,7 +222,7 @@ test('静态检查：发音修复（多语言 TTS 源、缓存完整性、回退
   for (const token of [
     'Executors.newCachedThreadPool()',
     'sanitizeTtsText',
-    'dict.youdao.com/dictvoice?le=" + tl',
+    'dict.youdao.com/dictvoice?le=" + ("ja".equals(langCode) ? "jap" : tl)',
     'isUsableAudioFile',
     '.part',
     'renameTo(out)',
@@ -204,15 +232,27 @@ test('静态检查：发音修复（多语言 TTS 源、缓存完整性、回退
     'fetchTtsFile(txt, langCode, seq)',
     'Locale.forLanguageTag(langOnly)',
     'httpBytes(src[0], src[1], seq)',
+    'looksLikePhrase(cleanText, langCode)',
+    'translate.google.com/translate_tts?ie=UTF-8&client=tw-ob&tl=" + gtl + "&q=" + enc',
+    'translate.googleapis.com/translate_tts?ie=UTF-8&client=gtx&tl=" + gtl + "&q=" + enc',
   ]) {
     assert.ok(java.includes(token), `MainActivity 发音链路缺少：${token}`);
   }
-  const yIdx = java.indexOf('dict.youdao.com/dictvoice?le=" + tl');
-  const gIdx = java.indexOf('translate.google.com/translate_tts?ie=UTF-8&client=tw-ob&tl=" + tl');
-  assert.ok(yIdx > 0 && gIdx > yIdx, '其他语言应优先使用有道在线发音源，其次 Google TTS');
+  /* 词组 / 例句分支：Google TTS 排在前面；单个单词分支：有道排在前面，失败再由 Google 兜底 */
+  const phraseBlock = java.slice(java.indexOf('if (looksLikePhrase(cleanText, langCode)) {'), java.indexOf('for (String[] src : sources)'));
+  const gA = phraseBlock.indexOf('sources.add(new String[]{googleA, UA_PC});');
+  const gB = phraseBlock.indexOf('sources.add(new String[]{googleB, UA_PC});');
+  const yP = phraseBlock.indexOf('sources.add(new String[]{youdao, UA_PC});');
+  assert.ok(gA > 0 && gB > gA, '词组 / 例句应优先使用 Google TTS（translate.google.com 与 translate.googleapis.com）');
+  assert.ok(yP > gB, '词组 / 例句仅在有道兜底位置才尝试（Google 失败后）');
+  const elseIdx = phraseBlock.indexOf('} else {');
+  assert.ok(elseIdx > gB, '应保留单个单词分支');
+  const wY = phraseBlock.indexOf('sources.add(new String[]{youdao, UA_PC});', elseIdx);
+  const wG = phraseBlock.indexOf('sources.add(new String[]{googleA, UA_PC});', elseIdx);
+  assert.ok(wY > elseIdx && wG > wY, '单个单词仍以有道优先，失败回退 Google');
 
   const app = readAsset('app.js');
-  for (const fn of ['examState', 'examLevel', 'examInfo', 'renderJlpt', 'openGramPractice', 'buildPracticeQueue', 'gPracticeGrade', 'renderGramPracticeCard', 'renderOfficialSources', 'libDownloadOfficial']) {
+  for (const fn of ['examState', 'examLevel', 'setCourseLevel', 'examInfo', 'renderJlpt', 'openGramPractice', 'buildPracticeQueue', 'gPracticeGrade', 'renderGramPracticeCard', 'renderOfficialSources', 'libDownloadOfficial']) {
     assert.ok(new RegExp(`function\\s+${fn}\\s*\\(`).test(app), `app.js 缺少函数 ${fn}`);
   }
   for (const token of ['OFFICIAL_WORDLISTS', 'wordlists/', 'GrammarCore.buildQuestionSet', 'ExamCore.computeExam', '#gPracticeBtn', '#gWeakBtn', '#officialLibList']) {

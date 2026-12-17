@@ -168,11 +168,11 @@ npm run check:js  # 仅 JS 语法检查
 
 ## 发布新版本清单
 
-由维护者执行，以 `2.3 → 2.4` 为例：
+由维护者执行，以 `2.4 → 2.5` 为例：
 
-1. 更新 `app/build.gradle`：`versionCode` 加 1、`versionName "2.4"`。
-2. 更新 `app/src/main/java/com/jpmaster/jp/MainActivity.java` 中 `getVersion()` 的返回值为 `"2.4"`，并同步 `package.json` 的 `version`（如 `"2.4.0"`）。
-3. 在 `CHANGELOG.md` 顶部新增 `## [2.4] - YYYY-MM-DD` 小节，并新增 `docs/RELEASE_NOTES_v2.4.md`。
+1. 更新 `app/build.gradle`：`versionCode` 加 1、`versionName "2.5"`。
+2. 更新 `app/src/main/java/com/jpmaster/jp/MainActivity.java` 中 `getVersion()` 的返回值为 `"2.5"`，并同步 `package.json` 的 `version`（如 `"2.5.0"`）。
+3. 在 `CHANGELOG.md` 顶部新增 `## [2.5] - YYYY-MM-DD` 小节，并新增 `docs/RELEASE_NOTES_v2.5.md`。
 4. 更新 `README.md` 中的版本徽章、当前版本说明与更新日志摘要。
 5. 运行 `npm test` 并通过；推送 `main` 触发 **Build Debug APK**，确认 Release `apk-latest` 已更新且由 GitHub Actions Secrets 中的私有签名密钥签名（仓库内不保存任何 keystore）。
 6. 桌面端可直接双击 `语言骚舒者\tools\一键更新.cmd` 拉取最新源码与 APK；或修改源码后双击 `一键发布.cmd`，按提示输入 `YES` 确认上传并构建（桌面脚本不再自动更新自身）。

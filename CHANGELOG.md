@@ -2,11 +2,30 @@
 
 本项目的所有重要变更都记录在此文件中。格式参考 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，版本号遵循 `主版本.次版本` 规则（与 `versionName` 对应），每个版本递增 `versionCode`。
 
-> 说明：v1.1–v1.8 的发布日期未单独记录，按版本号倒序排列；v1.9–v2.2 发布于 2026-12-16/17，v2.3 发布于 2026-12-17，依次对应 `versionCode 9` / `10` / `11` / `12` / `13`。
+> 说明：v1.1–v1.8 的发布日期未单独记录，按版本号倒序排列；v1.9–v2.2 发布于 2026-12-16/17，v2.3 / v2.4 发布于 2026-12-17，依次对应 `versionCode 9` / `10` / `11` / `12` / `13` / `14`。
 
 ## [Unreleased]
 
 （暂无）
+
+## [2.4] - 2026-12-17
+
+版本号：`versionCode 14` / `versionName "2.4"`。发布说明见 [docs/RELEASE_NOTES_v2.4.md](docs/RELEASE_NOTES_v2.4.md)。**单词与例句发音修复（离线词句音频 + 智能 TTS 源顺序）+ 考试倒计时与等级显示修复。**
+
+### Fixed
+- **部分单词与全部例句无法发音**：根因是有道词典发音（`dict.youdao.com/dictvoice`）对多词短语与整句大量返回 HTTP 500 `returned null audio`，且部分短词（如意大利语 / 俄语个别词）同样失败；旧逻辑对所有语言所有文本一律有道优先，导致例句几乎全部无声、部分单词失败。修复：
+  - **内置单词 / 语法例句离线音频包**：为 7 门语言全部内置朗读文本（单词按 `wordSpeak` 规则：日语读假名、其他语言读拼写；全部内置语法例句 `grammar[].ex[0]`，共 1,373 条）内置 mp3（`assets/offline_audio/<lang>/<md5(lang|text)>.mp3` + `manifest.json`），原生 `speakNet` 按「内置字母 → 内置词句 → 在线 TTS → 系统 TTS」顺序命中即本地播放，内置内容零网络依赖、不再受在线源失败影响。
+  - **在线 TTS 源顺序修正**：`MainActivity.looksLikePhrase` 识别词组 / 例句（含空白、句读标点或超长），词组 / 例句改为 Google Translate TTS 优先（`translate.google.com` → `translate.googleapis.com`，失败后再有道兜底且整句不再请求有道）；单个单词仍保持有道优先、Google 双源兜底；日语单词额外保留百度兜底。
+- **考试倒计时部分不显示**：非日语 6 门语言（DELE / TOPIK / DELF-DALF / Goethe-TestDaF / ТРКИ / CILS-CELI）此前只有在设置里填写日期后才有倒计时，未填写时卡片只显示 “— / 待设置”。现在 `exam-core.js` 新增 `AUTO_SCHEDULES` / `nthWeekday` / `scheduleDates`，7 门语言均按常见考季自动估算「下一场预计考期」（`estimated=true`，随日期滚动），首页倒计时始终显示剩余天数与备考进度；填写准确报名日期后仍按自定义考期覆盖显示，考期已过会提示更新。倒计时卡明确标注「预计下一场 · …（常规考季估算，以官方为准）」，设置页与提示文案同步更新。
+- **等级显示异常**：修复三类问题——① 设置页保存时在应用新等级之前就把旧 `S.set.level` 写入 `exams[lang].level`，导致在设置里改等级后倒计时卡仍显示旧目标等级；② 首页 / 词库页切换等级只改 `S.set.level`，不同步倒计时目标等级，导致两处显示不一致；③ 历史存档 / 导入备份 / 切换语言可能把其他语言的等级（如 N5 出现在西班牙语）带入 `exams[lang].level` 或 `langLv`。现在新增 `ExamCore.pickLevel` 与 `setCourseLevel`：所有等级均按当前语言等级体系校验（非法值剔除并回退），切换当前等级时同步考试目标等级，倒计时卡内仍可单独调整目标等级，切换语言保留各自上次等级（含「全部等级」）。
+
+### Added
+- `tests/v24.test.mjs`：离线词句音频全量覆盖校验（1,373 条文本与 mp3 文件头、md5 查找键、原生化清洗一致）、原生离线发音与在线 TTS 源顺序静态检查、全语言自动考期与估算标记、自定义日期覆盖、`pickLevel` 跨语言等级校验、等级同步接线检查；`tests/features.test.mjs` / `tests/data.test.mjs` 断言同步更新；测试总数 46 → 53。
+- `assets/offline_audio/manifest.json`：离线词句音频清单（语言 → 文本 → 文件名）。
+
+### Changed
+- 版本升至 `2.4` / `versionCode 14`；`package.json` 2.4.0。
+- README / 更新日志 / 发布说明同步发音与倒计时说明。
 
 ## [2.3] - 2026-12-17
 

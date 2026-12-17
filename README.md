@@ -2,7 +2,7 @@
 
 [![Build Debug APK](https://github.com/haikesong2000-112/jpmaster/actions/workflows/build-from-zip.yml/badge.svg?branch=main)](https://github.com/haikesong2000-112/jpmaster/actions/workflows/build-from-zip.yml)
 [![CI](https://github.com/haikesong2000-112/jpmaster/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/haikesong2000-112/jpmaster/actions/workflows/ci.yml)
-[![Latest APK](https://img.shields.io/badge/APK-v2.3-ff6b6b?logo=android&logoColor=white)](https://github.com/haikesong2000-112/jpmaster/releases/tag/apk-latest)
+[![Latest APK](https://img.shields.io/badge/APK-v2.4-ff6b6b?logo=android&logoColor=white)](https://github.com/haikesong2000-112/jpmaster/releases/tag/apk-latest)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 ![Android 5.0+](https://img.shields.io/badge/Android-5.0%2B%20(API%2021%2B)-3ddc84?logo=android&logoColor=white)
 
@@ -15,18 +15,18 @@
 - **学习引擎（FSRS / SM-2 可切换）**：默认使用 **FSRS**（稳定性 / 难度 / 可提取性模型），可在设置里切回与旧版一致的 **SM-2**；旧记录自动无损迁移，已排好的到期时间不变。
 - **复习队列上限与顺延提示**：到期词按 `due` 排序，每日复习上限可配（默认 60），超出上限的到期词明确提示并顺延，不会被静默截断。
 - **语法练习**：语法页新增「🖊 语法练习」与「🔥 易错特训」——释义 / 句型 / 结构用法 / 用法辨析 / 例句辨析 5 种题型，即时解析、正确率统计、错题回顾与只练错题；错题同步进入 AI 易错上下文。
-- **考试倒计时（7 门语言）**：日语 JLPT 自动按官方 7 月 / 12 月第一个周日计算；DELE / TOPIK / DELF-DALF / Goethe-TestDaF / ТРКИ / CILS-CELI 在设置中按报名场次填写日期，首页倒计时卡显示剩余天数、备考进度与阶段提示。
-- **字母表发音（离线即时）**：7 门语言的字母 / 假名 / 谚文字母共 **387 个字符全部内置离线音频**（`assets/letter_audio`），点击字母表或字母测验由原生 `speakLetter` 直接播放本地 mp3——毫秒级响应、不依赖网络、不会漏读。
+- **考试倒计时（7 门语言，始终可见）**：日语 JLPT 自动按官方 7 月 / 12 月第一个周日计算；DELE / TOPIK / DELF-DALF / Goethe-TestDaF / ТРКИ / CILS-CELI 未填写日期时按常见考季估算「下一场预计考期」（标明预计、以官方为准，随日期滚动），填写准确报名日期后按自定义考期覆盖；首页倒计时卡始终显示剩余天数、备考进度与阶段提示，目标等级随当前学习等级联动并逐语言校验。
+- **字母与词句发音（离线即时）**：7 门语言的字母 / 假名 / 谚文字母共 **387 个字符全部内置离线音频**（`assets/letter_audio`），点击字母表或字母测验由原生 `speakLetter` 直接播放本地 mp3；内置单词与全部语法例句（1,373 条）另内置**离线词句音频**（`assets/offline_audio`），`speakNet` 优先本地播放——毫秒级响应、不依赖网络、不会漏读。
 - **权威扩展大词库**：日语在线 eggrolls 一万词；其他 6 门语言除 200 词中文校准「官方推荐词库」外，新增**权威扩展大词库**（每语言 3,000–6,000 词，合计约 30,000 词）：延世韩国语词表（中文）、Goethe-Institut A1–B2、OpenRussian、Wiktionary + FrequencyWords、SpanishDictionaryCreator、subtlex-it + FreeDict；词库页一键下载，英文释义可用 AI 译中文。
 - **UI 视觉升级 & 底部版权**：每门语言独立动态强调色，玻璃拟态顶栏 / 底栏、渐变封面、图标气泡快速入口、微动效与宽屏适配；全部页面底部标注 `© 2026 haikesong2000-112（语言骚舒者 / LangMaster）· MIT License`。
-- **发音稳定性**：在线语音优先有道词典发音源（7 种语言实测可用）；缓存原子写入 + 文件头校验 + 损坏自动重下；MediaPlayer 失败自动回退系统 TTS，系统 TTS 支持语言代码回退。
+- **发音稳定性**：内置字母 / 单词 / 例句直接命中离线音频；在线语音对词组与整句优先 Google Translate TTS（双域名），单个单词有道优先 + Google 兜底（v2.4 修复有道对多词短语 / 整句返回 500 导致例句无声的问题）；缓存原子写入 + 文件头校验 + 损坏自动重下；MediaPlayer 失败自动回退系统 TTS，系统 TTS 支持语言代码回退。
 - **AI 遗忘数据闭环**：AI 上下文自动携带当前语言的词库统计、**易错单词（错误 / 遗忘次数、间隔）与易错语法**，支持「🎯 易错词特训」；AI 生成词库有结构校验 + 失败重试 + 快照回滚。
 - **安全**：v2.1 起签名密钥与密码**不再进入仓库**，CI 通过 GitHub Actions Secrets 注入私有签名；API Key 经 Android Keystore AES-GCM 加密保存、不随备份导出；桌面自动化脚本不再自动覆盖自身，令牌存 Windows 凭据管理器。
 - **原生壳零依赖**：一个 Java 文件承载 WebView、多语言在线语音 / 系统 TTS、HTTP 桥与安全存储桥；前端为单页 HTML/CSS/JS，所有数据内置在 APK，断网也能学。
 - **Gradle Wrapper + 云构建**：仓库自带 `gradlew`（Gradle 8.5），GitHub Actions 自动编译并发布 APK 到 Release `apk-latest`。
 
-> 当前版本：**v2.3**（`versionCode 13` / `versionName "2.3"`）。包名仍为 `com.jpmaster.jp`。
-> 签名密钥在 v2.1 已轮换：v1.9 / v2.0 使用的密钥曾随仓库公开，已作废；从旧版升级到 v2.1+ **需先卸载旧版一次**（建议先在旧版导出学习进度 JSON，安装后导入）。v2.1 → v2.2 → v2.3 及后续版本保持同一私有签名，可直接覆盖升级。
+> 当前版本：**v2.4**（`versionCode 14` / `versionName "2.4"`）。包名仍为 `com.jpmaster.jp`。
+> 签名密钥在 v2.1 已轮换：v1.9 / v2.0 使用的密钥曾随仓库公开，已作废；从旧版升级到 v2.1+ **需先卸载旧版一次**（建议先在旧版导出学习进度 JSON，安装后导入）。v2.1 → v2.2 → v2.3 → v2.4 及后续版本保持同一私有签名，可直接覆盖升级。
 
 ## 目录
 
@@ -376,6 +376,7 @@ el libro,el libro,书,名,A1
 │   ├── RELEASE_NOTES_v2.1.md          # v2.1 发布说明（安全加固 / FSRS / AI 闭环）
 │   ├── RELEASE_NOTES_v2.2.md          # v2.2 发布说明（发音修复 / 官方词库 / 语法练习 / 考试倒计时）
 │   ├── RELEASE_NOTES_v2.3.md          # v2.3 发布说明（离线字母发音 / 权威扩展词库 / UI 升级 / 版权）
+│   ├── RELEASE_NOTES_v2.4.md          # v2.4 发布说明（单词与例句发音修复 / 倒计时与等级显示修复）
 │   └── social-preview.png             # 社交预览图（1280×640）
 ├── wordlists/                         # 6 门语言词库（在线下载）
 │   ├── es.json / ko.json / fr.json / de.json / ru.json / it.json      # 官方推荐词库（200 词/语言，中文）
@@ -393,16 +394,17 @@ el libro,el libro,书,名,A1
 │   └── workflows/
 │       ├── build-from-zip.yml         # Secrets 注入签名 → Wrapper 构建 → 校验指纹 → 发布 apk-latest
 │       └── ci.yml                     # JS 语法、数据、核心逻辑与工程/安全规范测试
-├── tests/                             # Node 内置测试（node --test，共 46 个用例）
+├── tests/                             # Node 内置测试（node --test，共 53 个用例）
 │   ├── helpers.mjs                    # 测试公共工具与课程数据加载器
 │   ├── data.test.mjs                  # 7 门语言词库 / 语法 / 字母表 / 考试配置校验（1021 词 / 182 条）
 │   ├── assets.test.mjs                # JS 语法、资源引用、多语言接线、md.js 渲染
 │   ├── core.test.mjs                  # SM-2 / FSRS / 队列上限 / 脏数据解析 / wordId 隔离
 │   ├── features.test.mjs              # 考试倒计时、语法练习生成、官方词库、发音修复静态检查
 │   ├── v23.test.mjs                   # 387 字母离线音频、speakLetter 接线、权威扩展大词库、版权与 UI 升级
+│   ├── v24.test.mjs                   # 1,373 词句离线音频、TTS 源顺序、全语言预计考期、等级校验与同步
 │   └── project.test.mjs               # 版本一致性、无密钥入库、Wrapper、Secrets、桌面脚本安全
 └── app/
-    ├── build.gradle                   # applicationId / 版本号（2.3 / 13）/ 环境变量或 keystore.properties 签名
+    ├── build.gradle                   # applicationId / 版本号（2.4 / 14）/ 环境变量或 keystore.properties 签名
     └── src/main/
         ├── AndroidManifest.xml        # 应用名：语言骚舒者
         ├── java/com/jpmaster/jp/MainActivity.java   # WebView + 多语言 TTS + 在线语音 + HTTP / 剪贴板 / 安全存储桥
@@ -412,9 +414,10 @@ el libro,el libro,书,名,A1
             ├── style.css              # 深浅双主题样式 + v2.3 视觉升级
             ├── scheduler.js           # 调度层：SM-2 / FSRS / 复习队列（纯函数，可单测）
             ├── lib-core.js            # 解析与校验层：CSV / JSON / 读音规则 / AI 生成校验 / wordId
-            ├── exam-core.js           # 考试倒计时：JLPT 自动考期 / 自定义考期纯函数
+            ├── exam-core.js           # 考试倒计时：JLPT 自动考期 / 各考试预计考季 / 自定义考期 / 等级校验纯函数
             ├── grammar-core.js        # 语法练习：5 种题型生成与选项去重 / 易错优先
             ├── letter_audio/          # 字母表离线发音包：387 个 mp3 + manifest.json（按语言分目录）
+            ├── offline_audio/         # 内置单词与语法例句离线发音包：1,373 条 mp3 + manifest.json（按语言分目录）
             ├── app.js                 # 界面编排与状态管理（多语言 / 学习 / 词库 / AI / 设置）
             ├── md.js                  # 迷你 Markdown + LaTeX + Mermaid + 图表渲染器
             ├── data_kana.js           # 日语五十音数据
@@ -491,7 +494,15 @@ npm run check:js
 
 完整历史见 [CHANGELOG.md](CHANGELOG.md)，各版本发布说明见 `docs/RELEASE_NOTES_v*.md`。
 
-### v2.3（当前版本）
+### v2.4（当前版本）
+
+| 方向 | 改动 |
+| --- | --- |
+| 🔊 单词与例句发音 | 内置单词与全部语法例句 1,373 条离线 mp3（`assets/offline_audio`），`speakNet` 按「内置字母 → 内置词句 → 在线 TTS → 系统 TTS」优先本地播放；在线 TTS 识别词组 / 例句后改为 Google Translate TTS 双域名优先、有道兜底（整句不再请求有道），单个单词保持有道优先 + Google 兜底，修复部分单词与全部例句无法发音 |
+| 🎯 倒计时与等级 | 7 门语言均有自动考期：JLPT 官方考期，DELE / TOPIK / DELF-DALF / Goethe / ТРКИ / CILS-CELI 未填日期时按常见考季估算下一场并标注「预计…以官方为准」，自定义日期覆盖；修复设置页 / 首页 / 倒计时卡等级不同步与跨语言非法等级残留（`ExamCore.pickLevel`、`setCourseLevel`、存档逐语言校验） |
+| 🧪 测试 | 新增 `tests/v24.test.mjs`（离线词句音频全量校验、TTS 源顺序、预计考期、等级校验与同步接线），测试 46 → 53 个用例；版本升至 2.4 / versionCode 14 |
+
+### v2.3
 
 | 方向 | 改动 |
 | --- | --- |
@@ -520,7 +531,7 @@ npm run check:js
 | 🤖 AI 编排（P2） | AI 上下文加入易错单词 / 易错语法与「易错词特训」；AI 生成词库结构校验 + 失败重试 + 自检回退 + 入库快照与撤销回滚 |
 | 🏗 工程化（P3） | 抽取 `lib-core.js` 解析 / 校验层与 `scheduler.js` 调度层（可在 Node 单测）；6 门语言词库扩到各 100 词（总 1021 词）；新增 Gradle Wrapper（8.5）；测试 21 → 33 个用例（SM-2/FSRS 边界、脏数据解析、多语言 id 隔离、安全规范等） |
 
-v2.0 详细发布说明见 [docs/RELEASE_NOTES_v2.0.md](docs/RELEASE_NOTES_v2.0.md)，v2.1 详见 [docs/RELEASE_NOTES_v2.1.md](docs/RELEASE_NOTES_v2.1.md)，v2.2 详见 [docs/RELEASE_NOTES_v2.2.md](docs/RELEASE_NOTES_v2.2.md)，v2.3 详见 [docs/RELEASE_NOTES_v2.3.md](docs/RELEASE_NOTES_v2.3.md)。
+v2.0 详细发布说明见 [docs/RELEASE_NOTES_v2.0.md](docs/RELEASE_NOTES_v2.0.md)，v2.1 详见 [docs/RELEASE_NOTES_v2.1.md](docs/RELEASE_NOTES_v2.1.md)，v2.2 详见 [docs/RELEASE_NOTES_v2.2.md](docs/RELEASE_NOTES_v2.2.md)，v2.3 详见 [docs/RELEASE_NOTES_v2.3.md](docs/RELEASE_NOTES_v2.3.md)，v2.4 详见 [docs/RELEASE_NOTES_v2.4.md](docs/RELEASE_NOTES_v2.4.md)。
 
 ## 许可证与致谢
 

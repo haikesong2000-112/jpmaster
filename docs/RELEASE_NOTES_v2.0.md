@@ -1,23 +1,15 @@
-# 语言骚舒者 v2.0 发布说明
+# 语言骚舒者 v2.0 发布说明（历史版本）
 
 **发布日期**：2026-12-16
 **版本号**：`versionName "2.0"` / `versionCode 10`
 **应用名**：语言骚舒者（原名「日本語マスター / JPMaster」，包名仍为 `com.jpmaster.jp`）
 **系统要求**：Android 5.0+（API 21+），targetSdk / compileSdk 34
-**签名**：沿用仓库根目录的固定签名 `jpm.keystore`（alias `jpm`），与 v1.9 完全相同，可直接覆盖安装，学习数据保留
+
+> **安全说明（v2.1 起更新）**：v2.0 使用的签名密钥与明文密码曾随仓库公开，存在被伪造「官方版」的风险，已于 v2.1 作废并轮换为私有签名密钥（只保存在维护者本机与 GitHub Actions Secrets）。旧版归档 APK 已从仓库移除，不再提供下载。升级到 v2.1 需要先卸载旧版一次，之后可正常覆盖升级。本文档仅保留功能记录。
 
 ## 下载
 
-| 渠道 | 位置 |
-| --- | --- |
-| CI 最新构建 | [Releases → apk-latest](https://github.com/haikesong2000-112/jpmaster/releases/tag/apk-latest) → `jpmaster-debug.apk` |
-| v2.0 归档 APK | 仓库内 `apk/jpmaster-debug-v2.0.apk` |
-
-`apk/jpmaster-debug-v2.0.apk` 校验信息：
-
-- 大小：795,176 字节
-- SHA-256：`AC178A3EDAA3C168A8E4AF9138DB695EFDA7C02949EED8250AEE2704C87C3DA5`
-- 签名证书 SHA-256：`8D:78:E2:07:74:D4:5E:2E:5C:BA:13:08:1B:D3:DA:2D:4E:E6:B5:D1:C6:5F:15:14:54:EB:F7:FB:00:96:EC:23`
+历史版本，不再提供独立下载；请使用 [Releases → apk-latest](https://github.com/haikesong2000-112/jpmaster/releases/tag/apk-latest) 的最新 v2.1 版本。
 
 ## 本次亮点
 
@@ -63,11 +55,11 @@
 - 新增仓库目录 `desktop/`：`scripts-auto.mjs`（Node 核心，提供 `release` / `update` / `watch`）、`auto-release.ps1`、`auto-update.ps1`、`一键发布.cmd`、`一键更新.cmd`、`监听自动发布.cmd` 与 `README.md`。
 - **自动上传 GitHub**：`一键发布` 对比本地 `source\` 与仓库 `main` 的 Git blob SHA，有变化即自动提交（`chore(release): 自动发布 vX.Y`），随后等待 GitHub Actions「Build Debug APK」成功，并自动下载 `apk-latest` 中的新 APK 到本地 `apk\`；`监听自动发布` 在源码变化并稳定后自动执行同样流程。
 - **自动更新**：`一键更新` 先从仓库 `desktop/` 拉取最新脚本到 `tools\`（脚本自更新），再把仓库工程源码同步到本地 `source\`，并下载最新 APK 到 `apk\`。
-- 仅同步 / 上传工程文件（`app/**`、`build.gradle`、`settings.gradle`、`gradle.properties`、`jpm.keystore`），不混入仓库文档目录与构建产物；令牌沿用 `桌面\GitHub_Uploader\token.txt`，脚本不打印令牌。
+- 仅同步 / 上传工程文件（`app/**`、`build.gradle`、`settings.gradle`、`gradle.properties`）。（注：v2.0 当时的桌面脚本自更新、常驻监听与明文令牌文件机制存在供应链风险，已在 v2.1 中移除 / 加固，详见 v2.1 发布说明。）
 
 ## 升级与兼容性
 
-- **可直接覆盖安装**：包名 `com.jpmaster.jp` 与签名证书未变；Android 桌面图标名称变为「语言骚舒者」。
+- **可直接覆盖安装**：包名 `com.jpmaster.jp` 与签名证书未变（注：v2.1 起签名密钥已轮换，旧版需卸载一次）；Android 桌面图标名称变为「语言骚舒者」。
 - **v1.9 数据无缝迁移**：单词 id（`表記|かな`）、语法 id（`g-n5-1`）、五十音进度键、联网词库 id 均沿用旧格式；`mergeState()` 自动补全 `set.lang`（默认 `ja`）、`langLv` 与各语言默认配置；日语学习进度、设置、收藏、聊天记录与 AI 配置全部保留。
 - 新增 6 门语言的数据独立存放于同一份 `localStorage` 存档（键 `jpmaster.v1`），导出 / 导入 JSON 同时包含所有语言。
 
@@ -78,10 +70,10 @@
 - 其他 6 门语言的在线词表暂无内置公共数据源，可通过「AI 生成词库」「粘贴导入」「自定义链接」扩展；内置 50 词为每级 10 词的基础核心词，后续版本将继续扩充。
 - 其他 6 门语言的拼写测验要求输入读音列内容（拉丁语系为拼写、韩语为罗马音、俄语为带重音的词）。
 - AI 功能需自行在「AI → 模型配置」中填写兼容 OpenAI 接口的 Base URL 与 API Key（Key 仅保存在本机）。
-- Release `apk-latest` 由 CI 每次构建覆盖更新，其文件哈希可能与仓库归档的 `apk/jpmaster-debug-v2.0.apk` 不同；两者使用同一源码与签名密钥。
+- Release `apk-latest` 由 CI 每次构建覆盖更新，文件哈希可能随源码变化；旧版归档 APK 已移除。
 
 ## 验证情况
 
 - `npm test`（Node 内置测试）：共 21 个用例全部通过——7 门语言课程元数据、6 门新语言词库 50 词 / 语法 15 条 / 字母表结构、日语数据 421 词 / 92 条、全部 JS 语法检查、`ui.html` 资源与多语言容器、`app.js` 多语言函数与 SM-2 逻辑、`md.js` 渲染、版本一致性、仓库与桌面脚本规范。
 - 浏览器功能自测：启动加载、切换 7 门语言、各语言首页统计 / 单词队列 / 学习卡片 / 拼写模式 / 语法列表与详情 / 单词详情 / 字母表与测验 / 设置页切换语言 / 导出导入 / SM-2 评分与语言隔离均正常，无控制台错误。
-- 本地构建：JDK 17 + Gradle 8.5 + android-34 执行 `gradle --no-daemon assembleDebug` 成功，产物 795,176 字节；`aapt dump badging` 确认 `versionCode='10' versionName='2.0'`、`application-label:'语言骚舒者'`，APK 内包含全部 11 个数据与逻辑脚本；签名证书 SHA-256 与 v1.9 一致。
+- 本地构建：JDK 17 + Gradle 8.5 + android-34 执行 `assembleDebug` 成功，产物 795,176 字节；`aapt dump badging` 确认 `versionCode='10' versionName='2.0'`、`application-label:'语言骚舒者'`，APK 内包含全部数据与逻辑脚本。

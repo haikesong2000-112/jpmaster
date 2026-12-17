@@ -2,11 +2,39 @@
 
 本项目的所有重要变更都记录在此文件中。格式参考 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，版本号遵循 `主版本.次版本` 规则（与 `versionName` 对应），每个版本递增 `versionCode`。
 
-> 说明：v1.1–v1.8 的发布日期未单独记录，按版本号倒序排列；v1.9、v2.0 发布于 2026-12-16，分别对应 `versionCode 9` / `10`。
+> 说明：v1.1–v1.8 的发布日期未单独记录，按版本号倒序排列；v1.9、v2.0、v2.1 发布于 2026-12-16，分别对应 `versionCode 9` / `10` / `11`。
 
 ## [Unreleased]
 
 （暂无）
+
+## [2.1] - 2026-12-16
+
+版本号：`versionCode 11` / `versionName "2.1"`。发布说明见 [docs/RELEASE_NOTES_v2.1.md](docs/RELEASE_NOTES_v2.1.md)。**安全与学习引擎大版本：签名密钥轮换（需卸载旧版一次）、FSRS 调度器、AI 易错闭环与生成校验、桌面脚本加固。**
+
+### Security
+- **移除仓库内 keystore 与明文密码**：删除 `jpm.keystore`、旧归档 APK、文档 / 构建脚本中的明文密码与旧证书指纹；`.gitignore` 忽略 `keystore.properties`、`*.keystore`、`*.jks`、`signing/`。
+- **签名密钥轮换**：重新生成私有发布密钥（仅存在于维护者本机与 GitHub Actions Secrets）；`app/build.gradle` 从 `JPM_KEYSTORE_*` 环境变量或本机 `keystore.properties` 读取签名；CI 从 `ANDROID_KEYSTORE_BASE64` / `ANDROID_KEYSTORE_PASSWORD` / `ANDROID_KEY_ALIAS` / `ANDROID_KEY_PASSWORD` 注入，缺失即失败，并校验 APK 签名证书指纹（可选 `ANDROID_CERT_SHA256`）。v1.9 / v2.0 用户升级到 v2.1 需先卸载一次。
+- **桌面脚本加固**：令牌改读环境变量 / Windows 凭据管理器（新增 `set-token.ps1`、`read-token.ps1`、`保存令牌.cmd`），删除明文令牌文件；移除脚本自更新（仅提示不覆盖）；移除默认 watcher 快捷入口（`watch` 需显式 `--allow-watch`）；发布前需输入大写 `YES` 二次确认；同步白名单不再包含 keystore。
+- **API Key 安全存储**：`MainActivity` 新增 Android Keystore AES-GCM 加密存储桥（`secureSet/secureGet/secureRemove`），前端自动迁移并清除 localStorage 明文 Key，导出备份永远不含 Key。
+
+### Added
+- **FSRS 调度器**（`scheduler.js`）：零依赖 FSRS 轻量实现（FSRS-5 默认权重、目标保持率 0.9），与 SM-2 可在设置页切换；兼容旧 `S.rec` 并由 `ensureFSRS()` 无损迁移（保留 due）。
+- **复习队列上限**：`Scheduler.buildReviewQueue` 按 due 排序并结合每日复习上限（默认 60，可配 10–500），超限词明确提示顺延；首页 / 词库计划卡展示上限与顺延数量。
+- **AI 易错数据闭环**：AI 上下文加入易错单词（错误 / 遗忘次数、间隔）与易错语法，新增快捷提问「🎯 易错词特训」。
+- **AI 生成词库加固**：结构校验（字段 / 长度 / 读音规则 / 中文释义 / 损坏字符）+ 去重 + 失败重试（最多 2 次请求）+ 自检异常回退 + 入库快照与「↩ 撤销上次 AI 生成」回滚。
+- **lib-core.js**：抽取 CSV / JSON / 竖线解析、等级识别、多语言读音校验、AI 生成校验、wordId 隔离为纯函数模块，可在 Node 中单测。
+- **Gradle Wrapper**：新增 `gradlew` / `gradlew.bat` / `gradle/wrapper/*`（Gradle 8.5），CI 与本地统一使用 `./gradlew`。
+- **词库扩充**：6 门新增语言各扩充到 100 词（A1–C1 每级 20 词），总内置词库 1021 词。
+- **测试补强**（21 → 33 个用例）：新增 `tests/core.test.mjs` 覆盖 SM-2 边界、FSRS 迁移与不变量、队列上限、脏 CSV/JSON 解析、多语言校验、wordId 隔离；工程测试覆盖密钥不落库、Wrapper、Secrets 注入与桌面脚本安全约束。
+
+### Changed
+- 数据层与 UI 层解耦：`app.js` 负责界面编排，调度与解析 / 校验委托给 `scheduler.js` 与 `lib-core.js`。
+- 新词队列移除 `Math.min(rest, 30)` 静默上限；设置页新增「每日复习上限」「复习算法」。
+
+### Removed
+- 删除 `apk/jpmaster-debug-v1.9.apk`、`apk/jpmaster-debug-v2.0.apk` 归档。
+- 删除 `监听自动发布.cmd`、桌面脚本自更新逻辑与明文令牌文件机制。
 
 ## [2.0] - 2026-12-16
 

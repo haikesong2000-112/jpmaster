@@ -1,21 +1,14 @@
-# 日本語マスター v1.9 发布说明
+# 日本語マスター v1.9 发布说明（历史版本）
 
 **发布日期**：2026-12-16
 **版本号**：`versionName "1.9"` / `versionCode 9`
 **系统要求**：Android 5.0+（API 21+），targetSdk / compileSdk 34
-**签名**：沿用仓库根目录的固定签名 `jpm.keystore`（alias `jpm`），可直接覆盖安装旧版本，学习数据保留
+
+> **安全说明（v2.1 起更新）**：v1.9 及 v2.0 使用的签名密钥曾随仓库公开，已于 v2.1 作废并轮换为私有签名密钥；旧版归档 APK 已从仓库移除，不再提供下载。升级到 v2.1 需要先卸载旧版一次，之后可正常覆盖升级。本文档仅保留功能记录。
 
 ## 下载
 
-| 渠道 | 位置 |
-| --- | --- |
-| CI 最新构建 | [Releases → apk-latest](https://github.com/haikesong2000-112/jpmaster/releases/tag/apk-latest) → `jpmaster-debug.apk` |
-| v1.9 归档 APK | 仓库内 `apk/jpmaster-debug-v1.9.apk` |
-
-`apk/jpmaster-debug-v1.9.apk` 校验信息：
-
-- 大小：744,001 字节
-- SHA-256：`80DB956ADA2147F250DD617530CB7F4A4DF4053FE272EB20059C41843933BB18`
+历史版本，不再提供独立下载；请使用 [Releases → apk-latest](https://github.com/haikesong2000-112/jpmaster/releases/tag/apk-latest) 的最新 v2.1 版本。
 
 ## 本次亮点：语法学习模块
 

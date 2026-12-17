@@ -7,7 +7,7 @@ body:
   - type: markdown
     attributes:
       value: |
-        感谢你的反馈！提交前请先搜索已有 Issue，确认不是重复问题，并**不要**粘贴 API Key、`jpm.keystore` 密码等敏感信息。
+        感谢你的反馈！提交前请先搜索已有 Issue，确认不是重复问题，并**不要**粘贴 API Key、密码或签名密钥等敏感信息。
   - type: input
     id: app-version
     attributes:

@@ -28,7 +28,7 @@
 | 用途 | 要求 |
 | --- | --- |
 | 运行测试 | Node.js ≥ 20（零依赖，无需 `npm install`） |
-| 构建 APK | JDK 17、Gradle 8.5、Android SDK（`platforms;android-34`、`build-tools;34.0.0`） |
+| 构建 APK | JDK 17、Android SDK（`platforms;android-34`、`build-tools;34.0.0`）；Gradle 由仓库 Wrapper 自动使用 8.5 |
 | 编辑器 | 任意；建议启用 EditorConfig 插件以遵循 `.editorconfig` |
 
 ```bash
@@ -42,8 +42,8 @@ npm test
 # 3. 只检查前端 JS 语法
 npm run check:js
 
-# 4. 可选：本地构建 debug APK（需要 ANDROID_HOME）
-gradle --no-daemon assembleDebug
+# 4. 可选：本地构建 debug APK（需要 ANDROID_HOME；签名配置见下方「签名与发布密钥」）
+./gradlew --no-daemon assembleDebug      # Windows: gradlew.bat --no-daemon assembleDebug
 # 产物：app/build/outputs/apk/debug/app-debug.apk
 ```
 
@@ -104,10 +104,11 @@ Closes #12
 ## 代码风格与注释
 
 - 编码 UTF-8（无 BOM），换行 LF，文件结尾保留换行；由 `.editorconfig` 与 `.gitattributes` 约束。
-- **JavaScript**（`app/src/main/assets/*.js`）：两空格缩进、单引号、语句末尾分号；沿用 `app.js` 现有的 `function` 与分区注释风格；不引入构建工具或第三方库，保持**零依赖**。
+- **JavaScript**（`app/src/main/assets/*.js`）：两空格缩进、单引号、语句末尾分号；沿用 `app.js` 现有的 `function` 与分区注释风格；不引入构建工具或第三方库，保持**零依赖**。纯逻辑（调度 / 解析 / 校验）放入 `scheduler.js`、`lib-core.js`，界面编排留在 `app.js`，便于在 Node 中直接单测。
 - **Java**（`MainActivity.java`）：四空格缩进；新增 `@JavascriptInterface` 桥接方法时用 Javadoc 说明用途、参数格式与返回值；接口变化时同步更新 `app.js` 与 README。
 - **Gradle / YAML / Markdown**：保持现有缩进与风格，不在工作流中混用 Tab。
 - **注释**：新增模块或复杂逻辑请补充说明「做什么、输入输出是什么、为什么这样做」；修正过时注释（例如已下线的模块描述）与修正代码同样重要。
+- **禁止提交**：`jpm.keystore`、`*.keystore`、`*.jks`、`keystore.properties`、任何令牌 / 密码明文、签名后的 APK 归档（已加入 `.gitignore`，CI 会检查）。
 
 ## 修改数据文件
 
@@ -119,25 +120,38 @@ Closes #12
 | `data_grammar.js`（日语） | `window.GRAMMAR_DATA = [{lv, g, mean, conn, note, ex: [[日文, 中文], ...]}]` | `lv` 为 `N5`–`N1`；`g` 同等级内唯一；`ex` 至少 2 组且日文含假名、中文含汉字；字段非空、无 `U+FFFD` |
 | `data_vocab.js`（日语） | `window.VOCAB_RAW = \`表記\|かな\|中文释义\|词性\|等级\` 多行文本` | 每行 5 列；读音只含假名；等级为 `N5`–`N1`；`表記 + かな` 不重复 |
 | `data_kana.js`（日语五十音） | `window.KANA = { hira, kata, dakuHira, dakuKata, youonHira, youonKata }` | 行对象 `{ r, k: [...], y: [...] }`；`k` 与 `y` 等长；无假名的位置 `k` 与 `y` 同时留空 |
-| `data_es.js` / `data_ko.js` / `data_fr.js` / `data_de.js` / `data_ru.js` / `data_it.js` | `window.COURSE_EXTRA.<lang> = { id, name, native, tts, ttsNet, script, levels, chart, vocabRaw, grammar, sysPrompt, ... }` | 每级 10 词（共 50 词）、每级 3 条语法（共 15 条）；等级 `A1`–`C1`；`vocabRaw` 为 `单词\|读音\|中文释义\|词性\|等级`；`script` 取 `latin` / `hangul` / `cyrillic`；拉丁语系与意大利语撇号使用 `’`（U+2019） |
+| `data_es.js` / `data_ko.js` / `data_fr.js` / `data_de.js` / `data_ru.js` / `data_it.js` | `window.COURSE_EXTRA.<lang> = { id, name, native, tts, ttsNet, script, levels, chart, vocabRaw, grammar, sysPrompt, ... }` | 每级 20 词（共 100 词）、每级 3 条语法（共 15 条）；等级 `A1`–`C1`；`vocabRaw` 为 `单词\|读音\|中文释义\|词性\|等级`；`script` 取 `latin` / `hangul` / `cyrillic`；拉丁语系与意大利语撇号使用 `’`（U+2019） |
+| `scheduler.js` | `window.Scheduler`（Node 可 `require`） | SM-2 与 FSRS 调度器、复习队列 `buildReviewQueue`；不依赖 DOM |
+| `lib-core.js` | `window.LibCore`（Node 可 `require`） | 解析 / 等级识别 / 多语言读音校验 / AI 生成校验 / wordId；不依赖 DOM |
 
-> 当前测试断言的基线数量：日语语法 92 条（N5 20 / N4 20 / N3 20 / N2 16 / N1 16）、日语词库 421 词（N5 91 / N4 76 / N3 84 / N2 90 / N1 80）；每门新增语言词库 50 词（A1–C1 各 10）、语法 15 条（每级 3 条）；合计 721 词 / 182 条语法。扩充数据或新增语言时请同步更新 `tests/data.test.mjs` 中的期望值，并在提交正文中说明数据来源或校对依据。
+> 当前测试断言的基线数量：日语语法 92 条（N5 20 / N4 20 / N3 20 / N2 16 / N1 16）、日语词库 421 词（N5 91 / N4 76 / N3 84 / N2 90 / N1 80）；每门新增语言词库 100 词（A1–C1 各 20）、语法 15 条（每级 3 条）；合计 **1021 词 / 182 条语法**。扩充数据或新增语言时请同步更新 `tests/data.test.mjs` 中的期望值，并在提交正文中说明数据来源或校对依据。
+
+## 签名与发布密钥
+
+v2.1 起**任何签名密钥与密码都不进入仓库**：
+
+- **本地构建**：二选一
+  1. 环境变量：`JPM_KEYSTORE_FILE`（keystore 路径）、`JPM_KEYSTORE_PASSWORD`、`JPM_KEY_ALIAS`、`JPM_KEY_PASSWORD`；
+  2. 工程根目录放 `keystore.properties`（已 `.gitignore`），内容为 `storeFile`（相对工程根目录）、`storePassword`、`keyAlias`、`keyPassword`。
+  - 两者都未提供时，debug 构建会回退到本机默认 debug 签名并输出警告，仅限本地开发；**不要用于发布**。
+- **CI 云构建**（GitHub → Settings → Secrets and variables → Actions）：`ANDROID_KEYSTORE_BASE64`（keystore 文件 base64）、`ANDROID_KEYSTORE_PASSWORD`、`ANDROID_KEY_ALIAS`、`ANDROID_KEY_PASSWORD`；可选 `ANDROID_CERT_SHA256`（期望的 APK 签名证书 SHA-256，用于构建后强校验）。缺少任何必需项工作流会直接失败。
+- **维护者桌面**：`桌面\语言骚舒者\signing\` 仅保存在本机，桌面脚本同步 / 发布时不会读取或上传它。
 
 ## 测试与验证
 
 ```bash
-npm test          # 全部 21 个用例：data / assets / project
+npm test          # 全部 33 个用例：data / assets / core / project
 npm run check:js  # 仅 JS 语法检查
 ```
 
 提交 PR 前请确认：
 
 - [ ] `npm test` 全部通过（新增功能请同时补充或更新 `tests/` 下对应用例）。
-- [ ] 改动 Java、Gradle 或 Manifest 后已本地执行 `gradle --no-daemon assembleDebug` 并确认构建成功。
+- [ ] 改动 Java、Gradle 或 Manifest 后已本地执行 `./gradlew --no-daemon assembleDebug` 并确认构建成功。
 - [ ] 改动 UI / 交互后已在浏览器或真机上自测（可打开 `app/src/main/assets/ui.html` 或安装新构建的 APK）；涉及多语言时请至少切换 7 门语言各检查一次首页 / 单词 / 语法 / 字母表 / 词库。
-- [ ] 改动 `desktop/` 脚本后已用 `--dry-run` 验证 `release` 与 `update` 流程（注意：`desktop/` 下的脚本会被桌面端自动拉取更新，提交前需确认逻辑无误）。
+- [ ] 改动 `desktop/` 脚本后已用 `--dry-run` 验证 `release` 与 `update` 流程，并确认没有重新引入脚本自更新、明文令牌文件或默认 watcher。
 - [ ] 版本号相关改动已同步更新 `app/build.gradle`、`MainActivity.getVersion()`、`package.json`、`CHANGELOG.md`、`docs/RELEASE_NOTES_v*.md` 与 README。
-- [ ] 没有提交构建产物（`build/`、`.gradle/`、`out/`、`*.apk` 临时文件），也没有泄露 API Key 等敏感信息。
+- [ ] 没有提交构建产物（`build/`、`.gradle/`、`out/`、`*.apk`）、签名材料（`*.keystore`、`*.jks`、`keystore.properties`），也没有泄露 API Key、令牌或密码。
 
 ## Pull Request 流程
 
@@ -149,12 +163,13 @@ npm run check:js  # 仅 JS 语法检查
 
 ## 发布新版本清单
 
-由维护者执行，以 `2.0 → 2.1` 为例：
+由维护者执行，以 `2.1 → 2.2` 为例：
 
-1. 更新 `app/build.gradle`：`versionCode` 加 1、`versionName "2.1"`。
-2. 更新 `app/src/main/java/com/jpmaster/jp/MainActivity.java` 中 `getVersion()` 的返回值为 `"2.1"`，并同步 `package.json` 的 `version`（如 `"2.1.0"`）。
-3. 在 `CHANGELOG.md` 顶部新增 `## [2.1] - YYYY-MM-DD` 小节，并新增 `docs/RELEASE_NOTES_v2.1.md`。
+1. 更新 `app/build.gradle`：`versionCode` 加 1、`versionName "2.2"`。
+2. 更新 `app/src/main/java/com/jpmaster/jp/MainActivity.java` 中 `getVersion()` 的返回值为 `"2.2"`，并同步 `package.json` 的 `version`（如 `"2.2.0"`）。
+3. 在 `CHANGELOG.md` 顶部新增 `## [2.2] - YYYY-MM-DD` 小节，并新增 `docs/RELEASE_NOTES_v2.2.md`。
 4. 更新 `README.md` 中的版本徽章、当前版本说明与更新日志摘要。
-5. 运行 `npm test` 并通过；推送 `main` 触发 **Build Debug APK**，确认 Release `apk-latest` 已更新且使用 `jpm.keystore` 签名。
-6. 桌面端可直接双击 `语言骚舒者\tools\一键更新.cmd` 拉取最新源码与 APK；或修改源码后双击 `一键发布.cmd` 自动上传并构建。
-7. 在 GitHub 仓库页面更新 About 描述、Topics，必要时更新 Social preview。
+5. 运行 `npm test` 并通过；推送 `main` 触发 **Build Debug APK**，确认 Release `apk-latest` 已更新且由 GitHub Actions Secrets 中的私有签名密钥签名（仓库内不保存任何 keystore）。
+6. 桌面端可直接双击 `语言骚舒者\tools\一键更新.cmd` 拉取最新源码与 APK；或修改源码后双击 `一键发布.cmd`，按提示输入 `YES` 确认上传并构建（桌面脚本不再自动更新自身）。
+7. 在 GitHub 仓库页面更新 About 描述、Topics，必要时更新 Social preview（上传 `docs/social-preview.png`）。
+8. 如需轮换签名密钥：重新生成 keystore（不提交仓库），更新本机 `signing\` 与仓库 Actions Secrets 中的四项密钥及 `ANDROID_CERT_SHA256`，并在发布说明中用 `BREAKING CHANGE:` 提醒用户卸载重装。
